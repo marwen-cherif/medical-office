@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/common/DatePicker";
 import {
   Dialog,
   DialogContent,
@@ -18,7 +19,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { humanizeError } from "@/lib/errors";
-import { fmtEuro, MODE_OPTIONS, todayIso } from "@/lib/format";
+import { DEVISE_SYMBOLE, fmtDevise, MODE_OPTIONS, todayIso } from "@/lib/format";
+import { parseMontant, ResteApresReglement } from "@/components/common/ResteApresReglement";
 import { useRegleDepense } from "@/hooks/prestataires";
 import type { Depense } from "@/api/types";
 
@@ -47,9 +49,11 @@ export function ReglerDepenseDialog({
     }
   }, [depense]);
 
+  const saisi = parseMontant(montant);
+
   function submit() {
     if (!depense) return;
-    const v = Number(montant.replace(",", "."));
+    const v = parseMontant(montant);
     if (!v || v <= 0) return setError("Montant invalide.");
     if (v > depense.reste + 1e-6) return setError("Le versement dépasse le reste dû.");
     regler.mutate(
@@ -74,25 +78,25 @@ export function ReglerDepenseDialog({
           <div className="space-y-3 py-2">
             <div className="flex justify-between text-sm text-muted">
               <span>Total dû</span>
-              <span className="tabular-nums">{fmtEuro(depense.montant)}</span>
+              <span className="tabular-nums">{fmtDevise(depense.montant)}</span>
             </div>
             <div className="flex justify-between text-sm text-muted">
               <span>Déjà réglé</span>
-              <span className="tabular-nums">{fmtEuro(depense.montant_regle)}</span>
+              <span className="tabular-nums">{fmtDevise(depense.montant_regle)}</span>
             </div>
-            <div className="flex justify-between text-sm font-semibold text-amber">
+            <div className="flex justify-between text-sm text-muted">
               <span>Reste à payer</span>
-              <span className="tabular-nums">{fmtEuro(depense.reste)}</span>
+              <span className="tabular-nums">{fmtDevise(depense.reste)}</span>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label htmlFor="r-montant">Montant versé (€)</Label>
+                <Label htmlFor="r-montant">Montant versé ({DEVISE_SYMBOLE})</Label>
                 <Input id="r-montant" autoFocus inputMode="decimal" value={montant}
                        onChange={(e) => setMontant(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="r-date">Date</Label>
-                <Input id="r-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <DatePicker id="r-date" value={date} onChange={setDate} />
               </div>
             </div>
             <div className="space-y-2">
@@ -108,6 +112,7 @@ export function ReglerDepenseDialog({
                 </SelectContent>
               </Select>
             </div>
+            <ResteApresReglement reste={depense.reste} saisi={saisi} label="Reste à payer après versement" />
             {error && <p className="text-xs text-red">{error}</p>}
           </div>
         )}
