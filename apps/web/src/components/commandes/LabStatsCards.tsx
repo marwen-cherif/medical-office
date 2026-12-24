@@ -50,12 +50,12 @@ export function LabStatsCards() {
   return (
     <div className="space-y-6">
       {/* Tuiles synthétiques globales */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="border-line bg-white shadow-xs">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs font-medium text-muted">Ponctualité Globale</p>
-              <div className="flex items-baseline gap-2 mt-1">
+              <div className="flex flex-wrap items-baseline gap-x-2 mt-1">
                 <span className="text-2xl font-bold text-ink">{avgPonctualite === null ? '—' : `${Math.round(avgPonctualite)}%`}</span>
                 <span className="text-xs text-emerald-600 font-medium">à temps</span>
               </div>
@@ -70,7 +70,7 @@ export function LabStatsCards() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs font-medium text-muted">Délai Moyen Réel</p>
-              <div className="flex items-baseline gap-2 mt-1">
+              <div className="flex flex-wrap items-baseline gap-x-2 mt-1">
                 <span className="text-2xl font-bold text-ink">{avgDelai === null ? '—' : `${avgDelai.toFixed(1)} j`}</span>
                 <span className="text-xs text-muted">exécution labo</span>
               </div>
@@ -85,7 +85,7 @@ export function LabStatsCards() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs font-medium text-muted">Taux de Retouche</p>
-              <div className="flex items-baseline gap-2 mt-1">
+              <div className="flex flex-wrap items-baseline gap-x-2 mt-1">
                 <span className="text-2xl font-bold text-ink">{avgRetouche === null ? '—' : `${avgRetouche.toFixed(1)}%`}</span>
                 <span className="text-xs text-amber-600 font-medium">réajustements</span>
               </div>
@@ -100,7 +100,7 @@ export function LabStatsCards() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs font-medium text-muted">Engagements Labos</p>
-              <div className="flex items-baseline gap-2 mt-1">
+              <div className="flex flex-wrap items-baseline gap-x-2 mt-1">
                 <span className="text-2xl font-bold text-ink">{formatEuro(totalEngage)}</span>
                 <span className="text-xs text-muted">{totalCommandes} travaux</span>
               </div>
@@ -141,6 +141,8 @@ export function LabStatsCards() {
               <tbody className="divide-y divide-line bg-white">
                 {stats.map((s) => {
                   const score = s.score_qualite ?? calculateScore(s.taux_ponctualite, s.taux_retouche);
+                  // Le backend renvoie 100 % par défaut : rien à noter avant la première livraison.
+                  const hasDeliveries = s.total_livrees > 0;
                   return (
 
                     <tr key={s.prestataire_id} className="hover:bg-bg/40">
@@ -148,29 +150,33 @@ export function LabStatsCards() {
                         <div className="font-semibold text-ink">{s.prestataire_nom}</div>
                         <div className="text-xs text-muted">ID: #{s.prestataire_id}</div>
                       </td>
-                      <td className="p-3 text-center">{getRatingBadge(score)}</td>
+                      <td className="p-3 text-center">
+                        {hasDeliveries ? getRatingBadge(score) : <span className="text-muted">Pas encore noté</span>}
+                      </td>
                       <td className="p-3 text-center font-medium text-ink">
                         {s.total_commandes} travail(x)
                       </td>
                       <td className="p-3 text-center">
                         <span
                           className={`font-semibold ${
-                            s.taux_ponctualite >= 90
+                            !hasDeliveries
+                              ? 'text-muted'
+                              : s.taux_ponctualite >= 90
                               ? 'text-emerald-600'
                               : s.taux_ponctualite >= 75
                               ? 'text-amber-600'
                               : 'text-rose-600'
                           }`}
                         >
-                          {s.taux_ponctualite}%
+                          {hasDeliveries ? `${s.taux_ponctualite}%` : '—'}
                         </span>
                       </td>
                       <td className="p-3 text-center font-medium text-ink">
-                        {s.delai_moyen_reel} jours
+                        {hasDeliveries ? `${s.delai_moyen_reel} jours` : '—'}
                       </td>
                       <td className="p-3 text-center font-medium text-ink">
                         <span className={s.taux_retouche > 15 ? 'text-amber-600' : 'text-ink'}>
-                          {s.taux_retouche}%
+                          {s.total_commandes > 0 ? `${s.taux_retouche}%` : '—'}
                         </span>
                       </td>
                       <td className="p-3 text-right font-medium text-ink">
