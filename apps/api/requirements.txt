@@ -1,30 +1,65 @@
-python-docx>=1.1
-pymupdf>=1.24
-pywin32>=306
-pillow>=10        # impression directe des documents (rendu image -> imprimante)
+# Versions figées : GitHub compile l'installeur avec ce fichier (.github/workflows/release.yml).
+# Pour en changer une, tester d'abord une impression réelle : pymupdf, pillow et pywin32 y servent.
+
+python-docx==1.2.0
+pymupdf==1.28.0
+pywin32==312
+pillow==12.3.0    # impression directe des documents (rendu image -> imprimante)
                   #  + icone tray du worker de fond (crm/tray.py)
-requests>=2.31
-openpyxl>=3.1     # import/export du referentiel d'actes en .xlsx (crm/import_actes.py)
-pyinstaller>=6.0
+requests==2.34.2
+openpyxl==3.1.5   # import/export du referentiel d'actes en .xlsx (crm/import_actes.py)
+pyinstaller==6.21.0
 
 
 # Backend de services (sidecar) de l'UI React — cf. crm/server.py.
 # Reutilise le moteur (src/ + crm/ hors app.py) via une facade HTTP localhost.
 # SSE des operations longues : implemente avec StreamingResponse (pas de dep en plus).
-fastapi>=0.110
-uvicorn>=0.29
-python-multipart>=0.0.9   # upload des factures fournisseurs (UploadFile/Form)
-sqlmodel>=0.0.16
-sqlalchemy>=2.0
+fastapi==0.139.0
+uvicorn==0.51.0
+python-multipart==0.0.32   # upload des factures fournisseurs (UploadFile/Form)
+sqlmodel==0.0.39
+sqlalchemy==2.0.51
 
 
 # Worker de fond des rappels (crm-tray.exe) : icone tray + boucle scheduler
 # interne, windowed (console=False). cf. crm/tray.py.
-pystray>=0.19
+pystray==0.19.5
 
 # Dev, linting, formatting and testing tools
-ruff>=0.4.0
-pytest>=8.0
-pytest-cov
-pytest-asyncio>=0.23
-httpx>=0.27
+ruff==0.15.20
+pytest==9.1.1
+pytest-cov==7.1.0
+pytest-asyncio==1.4.0
+httpx==0.28.1
+
+# Dépendances indirectes, figées pour la même raison.
+altgraph==0.17.5
+annotated-doc==0.0.4
+annotated-types==0.7.0
+anyio==4.14.1
+certifi==2026.6.17
+charset-normalizer==3.4.9
+click==8.4.2
+colorama==0.4.6
+coverage==7.15.0
+et-xmlfile==2.0.0
+greenlet==3.5.3
+h11==0.16.0
+httpcore==1.0.9
+idna==3.18
+iniconfig==2.3.0
+lxml==6.1.1
+packaging==26.2
+pefile==2024.8.26
+pluggy==1.6.0
+pydantic==2.13.4
+pydantic-core==2.46.4
+pygments==2.20.0
+pyinstaller-hooks-contrib==2026.6
+pywin32-ctypes==0.2.3
+setuptools==83.0.0
+six==1.17.0
+starlette==1.3.1
+typing-extensions==4.16.0
+typing-inspection==0.4.2
+urllib3==2.7.0
