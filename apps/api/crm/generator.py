@@ -8,13 +8,14 @@ Reutilise src.doc_filler, src.pdf_to_jpg et src.mailer sans les modifier.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import sqlite3
 import tempfile
 import traceback
 from datetime import date, datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Optional
 
 from src import odontogram_render
@@ -25,13 +26,13 @@ from src.whatsapp import WhatsAppClient, WhatsAppError, log_whatsapp
 from src.pdf_to_jpg import pdf_first_page_to_jpg
 
 from . import repo, templates
-from .db import app_dir
+from .db import documents_dir
 from .repo import Document, Facture, Patient, Prestataire
 from .templates import Template
 
 
 def output_dir() -> Path:
-    d = app_dir() / "output"
+    d = documents_dir() / "output"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -705,6 +706,44 @@ def move_documents_to_category(
             )
             continue
     return moved
+
+
+def relink_moved_files(conn: sqlite3.Connection, root: Path) -> int:
+    """Rattache à `root` (output/) les fichiers dont l'ancien emplacement n'existe plus.
+
+    La base garde des chemins absolus : déplacer le dossier de l'application les casse
+    tous. À rejouer à chaque démarrage, l'ancien dossier pouvant disparaître plus tard.
+    Un lien ne change que si le même fichier est présent dans `root`.
+    """
+    relinked = 0
+    old_roots = set()
+    with conn:
+        for table, column in (("documents", "file_path"), ("factures", "fichier")):
+            rows = conn.execute(
+                f"SELECT id, {column} FROM {table} WHERE {column} <> ''"
+            ).fetchall()
+            for row_id, old in rows:
+                parts = PureWindowsPath(old).parts
+                for i in reversed(range(len(parts))):
+                    if parts[i].lower() != "output":
+                        continue
+                    new = root.joinpath(*parts[i + 1 :])
+                    # Copie locale d'abord : un lecteur réseau absent répond lentement.
+                    if new.is_file() and not os.path.exists(old):
+                        conn.execute(
+                            f"UPDATE {table} SET {column} = ? WHERE id = ?",
+                            (str(new), row_id),
+                        )
+                        old_roots.add(str(PureWindowsPath(*parts[: i + 1])))
+                        relinked += 1
+                        break
+    if relinked:
+        repo.log_audit(
+            conn,
+            "fichiers_relies",
+            f"{relinked} fichier(s) : {', '.join(sorted(old_roots))} -> {root}",
+        )
+    return relinked
 
 
 def send_document(

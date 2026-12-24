@@ -1289,6 +1289,97 @@
         }
       }
     },
+    "/api/settings/documents-dir": {
+      "get": {
+        "tags": ["settings"],
+        "summary": "Settings Get Documents Dir",
+        "operationId": "settings_get_documents_dir_api_settings_documents_dir_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/DocumentsDirOut" } }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["settings"],
+        "summary": "Settings Set Documents Dir",
+        "description": "Choisit le dossier qui contient `output/`, `templates/` et `exports/`.\n\nAucun fichier n'est déplacé : l'utilisateur désigne un dossier déjà en place.",
+        "operationId": "settings_set_documents_dir_api_settings_documents_dir_put",
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/DocumentsDirIn" } }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/DocumentsDirOut" } }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settings/print-types": {
       "get": {
         "tags": ["settings"],
@@ -7940,6 +8031,22 @@
         "type": "object",
         "required": ["items", "total"],
         "title": "DocumentRowsOut"
+      },
+      "DocumentsDirIn": {
+        "properties": { "path": { "type": "string", "title": "Path", "default": "" } },
+        "type": "object",
+        "title": "DocumentsDirIn"
+      },
+      "DocumentsDirOut": {
+        "properties": {
+          "path": { "type": "string", "title": "Path" },
+          "is_custom": { "type": "boolean", "title": "Is Custom" },
+          "available": { "type": "boolean", "title": "Available" },
+          "template_count": { "type": "integer", "title": "Template Count" }
+        },
+        "type": "object",
+        "required": ["path", "is_custom", "available", "template_count"],
+        "title": "DocumentsDirOut"
       },
       "DraftIn": {
         "properties": {

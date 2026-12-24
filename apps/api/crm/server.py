@@ -76,7 +76,13 @@ from . import (
     templates,
     version,
 )
-from .db import SchemaTooNewError, app_dir, connect
+from .db import (
+    DocumentsDirError,
+    SchemaTooNewError,
+    connect,
+    documents_dir,
+    set_documents_dir,
+)
 
 # Ligne de handshake imprimee sur stdout au demarrage : la coquille Tauri y lit le
 # port effectif et le jeton de session (cf. design D5 / Open Questions).
@@ -84,6 +90,7 @@ HANDSHAKE_PREFIX = "CRM_SERVER_READY "
 
 # Cle `meta` de l'imprimante cible (identique a crm/app.py : base partagee).
 PRINTER_KEY = "printer_name"
+DOCUMENTS_DIR_KEY = "documents_dir"
 
 
 # =============================================================================
@@ -118,6 +125,8 @@ ERR_VALIDATION = "VALIDATION_ERROR"
 # backend passe tel quel a l'utilisateur. A reserver aux erreurs « inattendues »
 # (diagnostic) ou techniques ou un message generique masquerait la vraie cause.
 ERR_INTERNAL = "INTERNAL"
+# Absent de `errors.ts` : le message précis (quel dossier) doit s'afficher.
+ERR_DOCUMENTS_DIR = "DOCUMENTS_DIR"
 ERR_XLSX = "XLSX_FAILED"  # import/export .xlsx (openpyxl absent, fichier illisible/verrouille...)
 
 
@@ -296,6 +305,8 @@ def _run_job(job_id: str, fn: Callable[[Callable[[float, str], None]], Any]) -> 
         STATE.jobs.done(job_id, result)
     except ApiError as exc:
         STATE.jobs.error(job_id, exc.code, exc.message)
+    except DocumentsDirError as exc:
+        STATE.jobs.error(job_id, ERR_DOCUMENTS_DIR, str(exc))
     except Exception as exc:  # noqa: BLE001
         STATE.jobs.error(job_id, ERR_PRINT_FAILED, str(exc))
     finally:
@@ -396,6 +407,17 @@ class PrintersOut(BaseModel):
     printers: list[str]
     default: Optional[str] = None
     selected: Optional[str] = None
+
+
+class DocumentsDirIn(BaseModel):
+    path: str = ""  # vide = dossier de l'application
+
+
+class DocumentsDirOut(BaseModel):
+    path: str
+    is_custom: bool
+    available: bool
+    template_count: int
 
 
 class PrinterSelectIn(BaseModel):
@@ -618,6 +640,11 @@ async def _api_error_handler(request: Request, exc: ApiError):
     )
 
 
+@app.exception_handler(DocumentsDirError)
+async def _documents_dir_handler(request: Request, exc: DocumentsDirError):
+    return await _api_error_handler(request, _err_from_engine(exc))
+
+
 _log = logging.getLogger("crm.server")
 
 
@@ -673,6 +700,8 @@ def _err_from_engine(exc: Exception) -> ApiError:
     """Traduit une exception du moteur en `ApiError` a code stable."""
     if isinstance(exc, SchemaTooNewError):
         return ApiError(ERR_SCHEMA_TOO_NEW, str(exc), status=409)
+    if isinstance(exc, DocumentsDirError):
+        return ApiError(ERR_DOCUMENTS_DIR, str(exc), status=503)
     if isinstance(exc, FileExistsError):
         return ApiError(ERR_TEMPLATE_EXISTS, str(exc), status=409)
     if isinstance(exc, FileNotFoundError):
@@ -929,7 +958,7 @@ def categories_rename(body: CategoryRenameIn) -> OkOut:
 def categories_export() -> CategoryExportOut:
     """Exporte la configuration des catégories en .xlsx sur le poste, puis ouvre le fichier."""
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    path = app_dir() / "exports" / f"categories_{stamp}.xlsx"
+    path = documents_dir() / "exports" / f"categories_{stamp}.xlsx"
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with db() as conn:
@@ -1122,6 +1151,68 @@ def settings_set_printer(body: PrinterSelectIn) -> OkOut:
     with db() as conn:
         repo.set_setting(conn, PRINTER_KEY, body.printer_name)
     return OkOut()
+
+
+def _documents_dir_out(path: str) -> DocumentsDirOut:
+    try:
+        root, count = str(documents_dir()), len(templates.list_templates())
+    except OSError:
+        return DocumentsDirOut(
+            path=path, is_custom=True, available=False, template_count=0
+        )
+    return DocumentsDirOut(
+        path=root, is_custom=bool(path), available=True, template_count=count
+    )
+
+
+@app.get(
+    "/api/settings/documents-dir", response_model=DocumentsDirOut, tags=["settings"]
+)
+def settings_get_documents_dir() -> DocumentsDirOut:
+    with db() as conn:
+        return _documents_dir_out(repo.get_setting(conn, DOCUMENTS_DIR_KEY) or "")
+
+
+@app.put(
+    "/api/settings/documents-dir", response_model=DocumentsDirOut, tags=["settings"]
+)
+def settings_set_documents_dir(body: DocumentsDirIn) -> DocumentsDirOut:
+    """Choisit le dossier qui contient `output/`, `templates/` et `exports/`.
+
+    Aucun fichier n'est déplacé : l'utilisateur désigne un dossier déjà en place."""
+    # « Copier en tant que chemin » (Windows) entoure le chemin de guillemets.
+    path = body.path.strip().strip('"').strip()
+    if path:
+        _check_documents_dir(Path(path))
+    if STATE.active_jobs:
+        raise ApiError(
+            ERR_DOCUMENTS_DIR,
+            "Une opération est en cours. Réessayez quand elle sera terminée.",
+            status=409,
+        )
+    with db() as conn:
+        repo.set_setting(conn, DOCUMENTS_DIR_KEY, path)
+        set_documents_dir(path)
+        _relink_moved_files(conn)
+        return _documents_dir_out(path)
+
+
+def _check_documents_dir(root: Path) -> None:
+    if not root.is_absolute() or not root.is_dir():
+        raise ApiError(ERR_DOCUMENTS_DIR, f"Dossier introuvable : {root}")
+    if root.name.lower() in ("output", "templates", "exports"):
+        raise ApiError(
+            ERR_DOCUMENTS_DIR,
+            f"Choisissez le dossier qui contient « {root.name} », pas « {root.name} ».",
+        )
+    probe = root / ".cabinet-crm-test"
+    try:
+        probe.write_bytes(b"")
+        probe.unlink()
+    except OSError as exc:
+        raise ApiError(
+            ERR_DOCUMENTS_DIR, f"Impossible d'écrire dans ce dossier : {exc}"
+        ) from exc
 
 
 @app.get("/api/settings/print-types", response_model=PrintTypesOut, tags=["settings"])
@@ -1353,7 +1444,7 @@ def actes_export(body: ActeExportIn) -> ActeExportOut:
     `include_inactive` ajoute les actes desactives.
     """
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    path = app_dir() / "exports" / f"referentiel_actes_{stamp}.xlsx"
+    path = documents_dir() / "exports" / f"referentiel_actes_{stamp}.xlsx"
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with db() as conn:
@@ -1629,6 +1720,16 @@ register_all(app)
 # =============================================================================
 
 
+def _relink_moved_files(conn) -> None:
+    """Best-effort : ne bloque ni le démarrage ni le choix du dossier."""
+    try:
+        from . import generator
+
+        generator.relink_moved_files(conn, generator.output_dir())
+    except Exception as e:  # noqa: BLE001
+        _log.error("Liens vers les fichiers déplacés non réparés : %s", e)
+
+
 def _init_db() -> None:
     """Backup pre-migration PUIS ouverture (migrations + anti-downgrade).
 
@@ -1659,6 +1760,9 @@ def _init_db() -> None:
     except Exception:  # noqa: BLE001
         pass
     STATE.conn = conn
+    # Avant la réparation des liens : elle viserait sinon le dossier de l'application.
+    set_documents_dir(repo.get_setting(conn, DOCUMENTS_DIR_KEY))
+    _relink_moved_files(conn)
     # Filet de sécurité rappels : traite les rappels « planifie » échus dès
     # l'ouverture de l'app, même si la tâche planifiée Windows est absente,
     # désactivée ou n'a pas tourné (PC éteint, exe déplacé, etc.). Spécifié

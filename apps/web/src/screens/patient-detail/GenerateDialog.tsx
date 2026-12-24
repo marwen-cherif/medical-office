@@ -395,6 +395,9 @@ export function GenerateDialog({
               </div>
             </div>
 
+            {templates.isError && (
+              <p className="text-sm text-red">{humanizeError(templates.error)}</p>
+            )}
             {templates.data && templates.data.length === 0 && (
               <p className="text-sm text-amber">
                 {mode === 'note'

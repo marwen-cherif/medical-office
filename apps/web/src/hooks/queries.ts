@@ -31,6 +31,7 @@ export const keys = {
   printTypes: ['settings', 'print-types'] as const,
   whatsappSettings: ['settings', 'whatsapp'] as const,
   featureSettings: ['settings', 'features'] as const,
+  documentsDir: ['settings', 'documents-dir'] as const,
   actes: (search: string, includeInactive: boolean, categorie?: string) =>
     ['actes', { search, includeInactive, categorie: categorie ?? null }] as const,
   acteCategories: (includeInactive: boolean) =>
@@ -269,6 +270,23 @@ export function useSetPrinter() {
     mutationFn: async (printer_name: string) =>
       unwrap(await client.PUT('/api/settings/printer', { body: { printer_name } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.printers }),
+  });
+}
+
+export function useDocumentsDir() {
+  return useQuery({
+    queryKey: keys.documentsDir,
+    queryFn: async () => unwrap(await client.GET('/api/settings/documents-dir')),
+  });
+}
+
+export function useSetDocumentsDir() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (path: string) =>
+      unwrap(await client.PUT('/api/settings/documents-dir', { body: { path } })),
+    // Modèles, documents et liens réparés : tout peut changer avec le dossier.
+    onSuccess: () => qc.invalidateQueries(),
   });
 }
 

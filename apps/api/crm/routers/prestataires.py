@@ -475,6 +475,7 @@ def facture_open(facture_id: int) -> core.OkOut:
         raise core.ApiError(core.ERR_NOT_FOUND, "Facture introuvable.", status=404)
     path = Path(fac.fichier)
     if not path.exists():
+        core.documents_dir()  # lève si le dossier entier est inaccessible
         raise core.ApiError(
             core.ERR_NOT_FOUND, "Le fichier n'existe plus sur le disque.", status=404
         )
@@ -497,6 +498,7 @@ def facture_delete(facture_id: int) -> core.OkOut:
         if fac is None:
             raise core.ApiError(core.ERR_NOT_FOUND, "Facture introuvable.", status=404)
         if fac.fichier:
+            core.documents_dir()  # inaccessible : garder la ligne, le fichier resterait
             try:
                 p = Path(fac.fichier)
                 if p.exists():

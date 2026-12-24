@@ -167,7 +167,7 @@ def test_unusual_text_does_not_break_the_workbook(test_db, tmp_path):
 def opened(tmp_path, monkeypatch):
     """Redirect exports to a temporary folder and record what would be opened."""
     paths = []
-    monkeypatch.setattr("crm.server.app_dir", lambda: tmp_path)
+    monkeypatch.setattr("crm.server.documents_dir", lambda: tmp_path)
     monkeypatch.setattr(os, "startfile", paths.append, raising=False)
     return paths
 

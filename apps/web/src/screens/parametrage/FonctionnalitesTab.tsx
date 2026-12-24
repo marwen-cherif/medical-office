@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { humanizeError } from '@/lib/errors';
 import { useFeatureSettings, useSetFeatureSettings } from '@/hooks/queries';
+import { DocumentsDirCard } from './DocumentsDirCard';
 
 export function FonctionnalitesTab() {
   const settings = useFeatureSettings();
@@ -128,6 +129,7 @@ export function FonctionnalitesTab() {
           </Button>
         </CardContent>
       </Card>
+      <DocumentsDirCard />
     </div>
   );
 }

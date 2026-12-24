@@ -26,6 +26,20 @@ fn main() {
         ])
         .setup(|app| {
             let handle = app.handle().clone();
+
+            // Un second lancement s'arrête ici, avant le sidecar, et ramène la fenêtre
+            // ouverte : deux backends se partageraient `cabinet.db`. Ignoré en dev, sinon
+            // l'application installée empêcherait `tauri dev` de démarrer.
+            if !tauri::is_dev() {
+                handle.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+                    // Absente tant que le sidecar démarre : elle va s'ouvrir d'elle-même.
+                    if let Some(window) = app.get_webview_window("main") {
+                        let _ = window.unminimize();
+                        let _ = window.set_focus();
+                    }
+                }))?;
+            }
+
             updates::start_background_check(handle.clone());
 
             // Démarre le sidecar Python sur un port éphémère ; on lit son stdout

@@ -172,7 +172,7 @@ def patients_export(body: PatientExportIn) -> PatientExportOut:
     """Exporte la liste filtree en .xlsx sur le poste, puis ouvre le fichier
     (meme modele « cote serveur » que l'export du referentiel d'actes)."""
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    path = core.app_dir() / "exports" / f"patients_{stamp}.xlsx"
+    path = core.documents_dir() / "exports" / f"patients_{stamp}.xlsx"
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with core.db() as conn:

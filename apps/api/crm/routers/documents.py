@@ -853,6 +853,7 @@ def open_document(document_id: int) -> core.OkOut:
         raise core.ApiError(core.ERR_NOT_FOUND, "Fichier introuvable.", status=404)
     path = Path(d.file_path)
     if not path.exists():
+        core.documents_dir()  # lève si le dossier entier est inaccessible
         raise core.ApiError(
             core.ERR_NOT_FOUND, "Le fichier n'existe plus sur le disque.", status=404
         )
@@ -877,6 +878,7 @@ def copy_document_to_clipboard(document_id: int) -> core.OkOut:
         raise core.ApiError(core.ERR_NOT_FOUND, "Fichier introuvable.", status=404)
     path = Path(d.file_path)
     if not path.exists():
+        core.documents_dir()  # lève si le dossier entier est inaccessible
         raise core.ApiError(
             core.ERR_NOT_FOUND, "Le fichier n'existe plus sur le disque.", status=404
         )
@@ -1034,6 +1036,7 @@ def delete_document(document_id: int) -> core.OkOut:
             raise core.ApiError(core.ERR_NOT_FOUND, "Document introuvable.", status=404)
         # Suppression du fichier sur disque (best-effort) puis de la ligne.
         if d.file_path:
+            core.documents_dir()  # inaccessible : garder la ligne, le fichier resterait
             try:
                 p = Path(d.file_path)
                 if p.exists():

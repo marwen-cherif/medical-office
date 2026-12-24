@@ -48,6 +48,35 @@ def app_dir() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+class DocumentsDirError(OSError):
+    """Le dossier des documents choisi (Paramétrage) est inaccessible."""
+
+
+_documents_dir: Path | None = None
+
+
+def set_documents_dir(path: str | None) -> None:
+    """Applique le réglage `documents_dir` (vide = dossier de l'application)."""
+    global _documents_dir
+    _documents_dir = Path(path) if path else None
+
+
+def documents_dir() -> Path:
+    """Dossier parent de `output/`, `templates/` et `exports/`.
+
+    Un dossier choisi mais absent (Google Drive arrêté...) lève au lieu d'être recréé
+    ou remplacé : les documents partiraient sinon ailleurs sans que rien ne le dise.
+    """
+    if _documents_dir is None:
+        return app_dir()
+    if not _documents_dir.is_dir():
+        raise DocumentsDirError(
+            f"Le dossier des documents est inaccessible : {_documents_dir}. "
+            "Vérifiez que Google Drive ou le disque est disponible, puis réessayez."
+        )
+    return _documents_dir
+
+
 def default_db_path() -> Path:
     return app_dir() / "data" / "cabinet.db"
 

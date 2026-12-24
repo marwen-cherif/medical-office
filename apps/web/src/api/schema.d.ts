@@ -341,6 +341,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/settings/documents-dir': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Settings Get Documents Dir */
+    get: operations['settings_get_documents_dir_api_settings_documents_dir_get'];
+    /**
+     * Settings Set Documents Dir
+     * @description Choisit le dossier qui contient `output/`, `templates/` et `exports/`.
+     *
+     *     Aucun fichier n'est déplacé : l'utilisateur désigne un dossier déjà en place.
+     */
+    put: operations['settings_set_documents_dir_api_settings_documents_dir_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/settings/print-types': {
     parameters: {
       query?: never;
@@ -2546,6 +2569,25 @@ export interface components {
       items: components['schemas']['DocumentRow'][];
       /** Total */
       total: number;
+    };
+    /** DocumentsDirIn */
+    DocumentsDirIn: {
+      /**
+       * Path
+       * @default
+       */
+      path: string;
+    };
+    /** DocumentsDirOut */
+    DocumentsDirOut: {
+      /** Path */
+      path: string;
+      /** Is Custom */
+      is_custom: boolean;
+      /** Available */
+      available: boolean;
+      /** Template Count */
+      template_count: number;
     };
     /** DraftIn */
     DraftIn: {
@@ -5331,6 +5373,131 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['OkOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  settings_get_documents_dir_api_settings_documents_dir_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentsDirOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  settings_set_documents_dir_api_settings_documents_dir_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentsDirIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentsDirOut'];
         };
       };
       /** @description Bad Request */

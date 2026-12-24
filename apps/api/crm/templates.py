@@ -14,11 +14,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .db import app_dir
+from .db import documents_dir
 
 
 def templates_dir() -> Path:
-    d = app_dir() / "templates"
+    d = documents_dir() / "templates"
     d.mkdir(parents=True, exist_ok=True)
     return d
 

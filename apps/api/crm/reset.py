@@ -3,7 +3,8 @@
 Comportement « nouvelle installation » :
 - vide toutes les tables de data/cabinet.db et remet les compteurs a zero ;
 - supprime les notes generees dans output/ (.jpg / .pdf), garde .gitkeep ;
-- conserve les templates/ et config.ini.
+- conserve les templates/ et config.ini ;
+- ne touche pas au dossier des documents choisi dans Parametrage (partage, Drive).
 
 On vide les tables (plutot que de supprimer le fichier) pour rester robuste
 sous Windows si l'application CRM est ouverte au meme moment.
@@ -136,6 +137,7 @@ def _confirm() -> bool:
         ui.note(f"- les notes generees dans : {out}")
         ui.note(f"- les fichiers de log dans : {_logs_dir()}")
         ui.note("(templates/ et config.ini sont conserves)")
+        ui.note("(un dossier des documents choisi dans Parametrage n'est pas touche)")
         print()
         try:
             answer = input(
@@ -152,6 +154,7 @@ def _confirm() -> bool:
         print(f"- notes generees dans : {out}")
         print(f"- fichiers de log dans : {_logs_dir()}")
         print("(templates/ et config.ini sont conserves)")
+        print("(un dossier des documents choisi dans Parametrage n'est pas touche)")
         try:
             answer = input("Tapez SUPPRIMER pour confirmer : ").strip()
         except (EOFError, KeyboardInterrupt):

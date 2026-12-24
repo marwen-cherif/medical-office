@@ -17,7 +17,7 @@ from crm.templates import (
 
 @pytest.fixture
 def mock_app_dir(tmp_path, monkeypatch):
-    monkeypatch.setattr("crm.templates.app_dir", lambda: tmp_path)
+    monkeypatch.setattr("crm.templates.documents_dir", lambda: tmp_path)
     return tmp_path
 
 
