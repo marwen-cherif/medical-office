@@ -1,16 +1,57 @@
-# Produit une version signée, en brouillon, quand on pousse un tag `v<version>`.
-# Procédure complète : README.md, « Publier une version ».
+# Produit une version signée, en brouillon, quand `main` reçoit une version de
+# apps/web/package.json qui n'a pas encore de release. Le tag `v<version>` est créé par
+# GitHub à la publication du brouillon. Procédure : README.md, « Publishing a Version ».
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
 
 permissions:
   contents: write
 
+# Deux fusions rapprochées ne doivent pas produire deux brouillons.
+concurrency: release
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.check.outputs.tag }} # vide = rien à produire
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Contrôler la version et les clés de signature
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HAS_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          TAG="v$(node -p "require('./apps/web/package.json').version")"
+          export TAG
+          draft=$(gh release list --limit 1000 --json tagName,isDraft --jq '.[] | select(.tagName == env.TAG) | .isDraft')
+          if [ "$draft" = "false" ]; then
+            echo "::notice::$TAG est déjà publiée : rien à produire. Changez la version de apps/web/package.json pour en produire une nouvelle."
+            exit 0
+          fi
+          if [ -n "$draft" ]; then
+            echo "::error::Un brouillon $TAG existe déjà et n'est pas remplacé. Supprimez-le sur GitHub puis relancez ce workflow, ou changez la version de apps/web/package.json."
+            exit 1
+          fi
+          if [ -z "$(node -p "require('./apps/web/src-tauri/tauri.conf.json').plugins.updater.pubkey")" ]; then
+            echo "::error::Clé publique absente de apps/web/src-tauri/tauri.conf.json (plugins.updater.pubkey)."
+            exit 1
+          fi
+          if [ "$HAS_SIGNING_KEY" != "true" ]; then
+            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY absent du dépôt GitHub."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
   release:
+    needs: version
+    if: needs.version.outputs.tag != ''
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
@@ -24,24 +65,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # le suffixe de version est le nombre de commits
-
-      - name: Contrôler la version et les clés de signature
-        env:
-          HAS_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
-        run: |
-          version=$(node -p "require('./apps/web/package.json').version")
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à la version $version de apps/web/package.json."
-            exit 1
-          fi
-          if [ -z "$(node -p "require('./apps/web/src-tauri/tauri.conf.json').plugins.updater.pubkey")" ]; then
-            echo "::error::Clé publique absente de apps/web/src-tauri/tauri.conf.json (plugins.updater.pubkey)."
-            exit 1
-          fi
-          if [ "$HAS_SIGNING_KEY" != "true" ]; then
-            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY absent du dépôt GitHub."
-            exit 1
-          fi
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -76,12 +99,13 @@ jobs:
           projectPath: apps/web
           tauriScript: pnpm tauri # apps/web contient aussi un package-lock.json
           args: --config src-tauri/tauri.release.conf.json
-          tagName: ${{ github.ref_name }}
-          releaseName: ${{ github.ref_name }}
+          tagName: ${{ needs.version.outputs.tag }}
+          releaseName: ${{ needs.version.outputs.tag }}
           releaseDraft: true
 
       # Sans signature, tauri-action n'émet qu'un avertissement et omet ce fichier.
       - name: Vérifier que le brouillon contient latest.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | grep -x latest.json
+          TAG: ${{ needs.version.outputs.tag }}
+        run: gh release view "$TAG" --json assets --jq '.assets[].name' | grep -x latest.json

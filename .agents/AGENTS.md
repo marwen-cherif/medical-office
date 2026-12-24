@@ -6,6 +6,15 @@
 - **Proactive Gitignore Analysis**: For any new file generated or introduced during a build, task, or integration, the agent must proactively analyze if it contains local configuration, build-specific outputs, or potentially sensitive credentials, and add it to `.gitignore` if necessary.
 - **Ignore Tauri Sidecar Executables (`apps/web/src-tauri/binaries/crm-*`)**: Ensure target-specific built binaries/sidecars copied by build scripts (like `crm-server-*` and `crm-tray-*`) are ignored in `.gitignore`, as they are dynamic compiled artifacts.
 
+## Versioning & Releases
+
+- **Single Source of Truth**: The app version is the `version` field of `apps/web/package.json`, strictly `MAJOR.MINOR.PATCH` (e.g. `1.4.6`). Never add a suffix: the build appends the commit count itself (`1.4.6-70`).
+- **Never Edit Other Version Fields**: `apps/web/src-tauri/tauri.conf.json` and `apps/api/crm/_build_info.py` are rewritten by `scripts/generate-build-info.js`. The `1.0.0` in `apps/api/crm/version.py`, `apps/api/package.json`, `apps/web/package-lock.json` and `Cargo.toml` is a placeholder and must stay as is.
+- **When to Bump**: Once per release, not once per change. Bump in the branch that brings an app change to `main`, and only if the current version is already published (`gh release list`). If it is not published yet, keep it. Do not bump for changes limited to docs, specs, tests or CI.
+- **Which Number**: `PATCH` for fixes, `MINOR` for new features (reset `PATCH` to 0). `MAJOR` only when the user asks for it. The version must always increase, otherwise installed apps ignore the update. State the old and new version in your summary.
+- **Pending Draft**: If the current version exists as a draft release, merging again makes the release workflow fail. Ask the user whether to delete the draft or bump. Drafts are only visible to accounts with write access: if you cannot tell, ask.
+- **Releases Belong to the User**: Merging into `main` builds a draft, and publishing it creates the `v<version>` tag. Agents must never push a `v*` tag, nor publish or delete a release or draft, unless the user explicitly asks. Full procedure: `README.md`, "Publishing a Version".
+
 ## Design & UI/UX Standards (Commandes Empreintes Style Standard)
 
 - **Layout & Header Standard**: Every major screen must use a consistent container layout (`max-w-7xl mx-auto p-6 space-y-6`), a prominent page title (`text-2xl font-bold tracking-tight text-ink`), a descriptive subtitle (`text-sm text-muted`), and top-right primary call-to-action buttons (`bg-navy hover:bg-navy/90 text-white`).

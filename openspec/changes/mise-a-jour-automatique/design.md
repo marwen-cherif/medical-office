@@ -84,9 +84,9 @@ Le workflow n'appelle pas `sign-installer.js`. Ce script modifie l'installeur ap
 
 Injecter les clés applicatives dans l'installeur les rendrait publiques, car il est téléchargeable par tous. Ce serait en plus sans effet sur le cabinet : son `config.ini` n'est jamais écrasé. Un test vérifie que `config.default.ini` a ses champs de secret vides.
 
-### D9. Workflow sur tag, avec `tauri-action`
+### D9. Workflow sur `main`, avec `tauri-action`
 
-`release.yml` se déclenche sur `v*`, sur un runner Windows, avec `contents: write` pour seule permission. Word n'est pas nécessaire à la compilation. Points qui casseraient silencieusement la version :
+`release.yml` se déclenche à chaque push sur `main`. Un premier job compare la version de `apps/web/package.json` aux releases existantes : déjà publiée, il s'arrête sans erreur ; encore en brouillon, il échoue plutôt que de remplacer un brouillon peut-être déjà essayé ; absente, il lance la production. Celle-ci tourne sur un runner Windows, avec `contents: write` pour seule permission. Word n'est pas nécessaire à la compilation. Points qui casseraient silencieusement la version :
 
 - **`generate-build-info.js` avant les sidecars** : il n'est appelé que par `pnpm build`, que la CI ne lance pas. Sans lui, la version commitée (`1.4.4-60`) serait publiée telle quelle.
 - **Historique complet** (`fetch-depth: 0`) : ce script tire le suffixe `-N` du nombre de commits.
@@ -96,11 +96,11 @@ Injecter les clés applicatives dans l'installeur les rendrait publiques, car il
 
 `tauri-action` produit `latest.json`, la signature et le brouillon. Les actions tierces sont épinglées par SHA, car elles ont accès à la clé.
 
-Le tag est `v` suivi de la version de `apps/web/package.json` (`v1.4.6`), et non plus la forme `v1.4.4.60`. Les branches du dépôt portent le même nom : on pousse donc `refs/tags/v1.4.6`, car `git push origin v1.4.6` serait ambigu.
+Le tag est `v` suivi de la version de `apps/web/package.json` (`v1.4.6`), et non plus la forme `v1.4.4.60`. GitHub le crée à la publication du brouillon, sur le commit compilé.
 
 `latest.json` désigne l'installeur par son identifiant GitHub, et non par son nom : l'espace de « Cabinet CRM » est sans effet. Si la signature manque, l'action se contente d'un avertissement ; le workflow vérifie donc au début que le secret existe, et à la fin que le brouillon contient `latest.json`.
 
-*Alternative écartée* : un script maison avec `gh release create`, qui devrait générer lui-même `latest.json`.
+*Alternatives écartées* : un script maison avec `gh release create`, qui devrait générer lui-même `latest.json` ; un déclenchement par un tag poussé à la main, étape facile à oublier et ambiguë, car les branches du dépôt portent le même nom que les tags.
 
 ## Risks / Trade-offs
 

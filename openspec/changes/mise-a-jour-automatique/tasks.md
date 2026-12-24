@@ -29,10 +29,10 @@
 
 ## 6. Production des versions sur GitHub Actions
 
-- [ ] 6.1 Créer `.github/workflows/release.yml` (tag `v*`, runner Windows, `contents: write`, `fetch-depth: 0`, Python 3.14, actions épinglées par SHA) avec le contrôle du tag contre `apps/web/package.json` et de la présence des clés, puis les tests pytest et vitest ; vérifier qu'un tag erroné échoue sans créer de release — *workflow écrit et contrôles simulés en local ; reste à vérifier sur GitHub*
+- [ ] 6.1 Créer `.github/workflows/release.yml` (push sur `main`, runner Windows, `contents: write`, `fetch-depth: 0`, Python 3.14, actions épinglées par SHA) avec le contrôle de la version de `apps/web/package.json` contre les releases existantes et de la présence des clés, puis les tests pytest et vitest ; vérifier qu'une version déjà publiée ne produit rien et qu'un brouillon existant n'est pas modifié — *workflow écrit et contrôles simulés en local ; reste à vérifier sur GitHub*
 - [ ] 6.2 Ajouter, dans cet ordre, `node scripts/generate-build-info.js`, la compilation des sidecars et l'étape `tauri-action` (`releaseDraft`, `projectPath: apps/web`, `tauriScript: pnpm tauri`, `--config src-tauri/tauri.release.conf.json`, `VITE_DEVISE=TND`) ; vérifier que le brouillon contient l'installeur, sa signature et `latest.json` — *workflow écrit ; reste à vérifier sur GitHub*
 - [ ] 6.3 Contrôler le brouillon produit : `latest.json` désigne bien l'installeur joint, la version porte le bon nombre de commits, les montants sont en dinars à trois décimales
-- [ ] 6.4 Documenter la publication dans `README.md` et `CLAUDE.md` (changer la version, pousser le tag avec `git push origin refs/tags/v<version>`, essayer le brouillon sur une copie de la base réelle, publier, retirer une version, sauvegarde de la clé, aucun secret applicatif en CI) ; vérifier en suivant la procédure pour la version de la tâche 7.1 — *documentation écrite ; reste à suivre pour de vrai*
+- [ ] 6.4 Documenter la publication dans `README.md` et `CLAUDE.md` (changer la version, fusionner dans `main`, essayer le brouillon sur une copie de la base réelle, publier, retirer une version, sauvegarde de la clé, aucun secret applicatif en CI) ; vérifier en suivant la procédure pour la version de la tâche 7.1 — *documentation écrite ; reste à suivre pour de vrai*
 
 ## 7. Validation de bout en bout (Windows et Word requis)
 

@@ -13,7 +13,7 @@ Ce changement lève le Non-Goal « pas d'auto-update » posé par `2026-07-18-in
 - L'installation est refusée tant qu'une génération, une impression ou un envoi est en cours.
 - Si l'application ne parvient plus à démarrer, elle installe elle-même le correctif disponible.
 - Une mise à jour dont la signature n'est pas valide est rejetée.
-- Pousser un tag `v*` déclenche sur GitHub Actions les tests, la compilation, la signature et la création d'une release **en brouillon**. La publication reste un geste manuel, après essai sur une copie de la base réelle.
+- Fusionner dans `main` une version de `apps/web/package.json` qui n'a pas encore de release déclenche sur GitHub Actions les tests, la compilation, la signature et la création d'une release **en brouillon**. La publication reste un geste manuel, après essai sur une copie de la base réelle ; c'est elle qui crée le tag.
 - Seuls les secrets de **signature** sont injectés dans GitHub Actions. Aucun secret applicatif (Mailjet, WhatsApp, IA) n'entre dans l'installeur, qui est téléchargeable par tous.
 - L'installeur n'affiche plus d'étape de confirmation du dossier lorsqu'il est lancé depuis l'application. Le lancement manuel est inchangé.
 

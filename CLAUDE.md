@@ -196,8 +196,11 @@ regeneration/resend means removing the file/row or resetting its status.
   installe le correctif disponible. Échecs journalisés dans `data/logs/updater.log`.
 - `apps/web/src/hooks/appUpdate.ts` — notification et clic. L'installation est refusée si
   `GET /api/health` renvoie `busy` (toute opération longue doit passer par `submit_job`).
-- `.github/workflows/release.yml` — un tag `v<version de apps/web/package.json>` produit une
-  release en brouillon. Procédure et clé de signature : `README.md`, « Publishing a Version ».
+- `.github/workflows/release.yml` — une version de `apps/web/package.json` sans release, poussée
+  sur `main`, produit une release en brouillon ; la publier crée le tag `v<version>` (ne pas le
+  pousser à la main). Procédure et clé de signature : `README.md`, « Publishing a Version ».
+- **Changer la version** (quand, quel numéro, quels fichiers ne pas toucher) : suivre
+  `.agents/AGENTS.md`, « Versioning & Releases ».
 - **Jamais de secret applicatif en CI ni dans `config.default.ini`** : l'installeur est public.
 - Ne rien modifier dans l'installeur après `tauri build` (signature invalidée, mise à jour rejetée).
 

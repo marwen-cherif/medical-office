@@ -100,18 +100,12 @@ This pipeline automatically:
 
 ## Publishing a Version
 
-Installed apps update themselves from the latest **published** GitHub release. Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which tests, builds, signs and creates a **draft** release. Nothing reaches users until you publish it.
+Installed apps update themselves from the latest **published** GitHub release. Every push to `main` runs [`.github/workflows/release.yml`](.github/workflows/release.yml): if the version in `apps/web/package.json` has no release yet, it tests, builds, signs and creates a **draft** release. Nothing reaches users until you publish it, and there is no tag to push: GitHub creates it when you publish.
 
-1. Bump `version` in `apps/web/package.json`, commit and push. CI builds what is pushed, not your working folder.
-2. Tag with exactly `v` + that version, and push the full ref (branches here use the same names):
-
-   ```bash
-   git tag v1.4.6
-   git push origin refs/tags/v1.4.6
-   ```
-
+1. Bump `version` in `apps/web/package.json` and merge into `main`. CI builds what is on `main`, not your working folder.
+2. Wait for the `v<version>` draft. An existing draft is never replaced: if you merge again before publishing, the workflow fails. Delete the draft on GitHub and re-run that workflow, or bump the version.
 3. Install the draft's `setup.exe` on a test machine against a **copy of a production `cabinet.db`** (Windows + Word). Check that patients, documents and payments load and that a document renders. Migrations are one-way: users cannot go back to an older version.
-4. Click **Publish release** on GitHub.
+4. Click **Publish release** on GitHub. This creates the `v<version>` tag.
 
 **Pulling a bad version:** tick *Set as a pre-release* on it to stop the rollout, then publish a fix with a higher version. Machines already updated need the fix.
 

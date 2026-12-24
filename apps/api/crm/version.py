@@ -1,6 +1,7 @@
 """Version de l'application : version sémantique + tag de build.
 
-- `__version__` : version sémantique, à incrémenter manuellement pour les releases.
+- `__version__` : valeur de repli en dev, à ne pas modifier. La version des releases
+  est celle de `apps/web/package.json`, injectée au build.
 - `build_tag()` : identifiant de build qui change à chaque build.
     * en build gelé (.exe) : lu dans `crm/_build_info.py`, généré par build-crm.bat
       (horodatage + hash git court) ;

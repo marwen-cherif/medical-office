@@ -2,20 +2,25 @@
 
 ## Purpose
 
-Produire de façon reproductible, à partir d'un tag Git, une version signée de l'application que les postes installés peuvent recevoir, sans exposer de secret et avec une validation humaine avant diffusion.
+Produire de façon reproductible, à partir de la branche `main`, une version signée de l'application que les postes installés peuvent recevoir, sans exposer de secret et avec une validation humaine avant diffusion.
 
 ## ADDED Requirements
 
-### Requirement: Production déclenchée par un tag
+### Requirement: Production déclenchée par une nouvelle version sur `main`
 
-Pousser un tag `v<version>` SHALL déclencher la production automatique d'une
-version sur une machine neuve, sans dépendre du poste du développeur. Un autre
-événement SHALL NOT produire de release.
+L'arrivée sur `main` d'une version de l'application qui n'a pas encore de release
+SHALL déclencher sa production automatique sur une machine neuve, sans dépendre du
+poste du développeur. Un autre événement SHALL NOT produire de release.
 
-#### Scenario: Tag de version poussé
+#### Scenario: Nouvelle version fusionnée
 
-- **WHEN** le développeur pousse le tag `v1.4.6`
-- **THEN** l'installeur, sa signature et les informations de mise à jour sont produits et joints à une release
+- **WHEN** `main` reçoit la version `1.4.6`, qui n'a pas de release
+- **THEN** l'installeur, sa signature et les informations de mise à jour sont produits et joints à une release `v1.4.6` en brouillon
+
+#### Scenario: Version déjà publiée
+
+- **WHEN** `main` reçoit un commit alors que la version déclarée est déjà publiée
+- **THEN** rien n'est produit et le workflow se termine sans erreur
 
 #### Scenario: Contribution externe
 
@@ -24,13 +29,14 @@ version sur une machine neuve, sans dépendre du poste du développeur. Un autre
 
 ### Requirement: Contrôles bloquants avant compilation
 
-La production SHALL échouer, sans créer de release, si le tag ne correspond pas à
-la version déclarée de l'application ou si un test automatique échoue.
+La production SHALL échouer, sans créer ni modifier de release, si un brouillon de
+la même version existe déjà ou si un test automatique échoue.
 
-#### Scenario: Version oubliée
+#### Scenario: Brouillon déjà présent
 
-- **WHEN** le tag `v1.4.6` est poussé alors que l'application déclare `1.4.5`
-- **THEN** la production s'arrête avec un message indiquant les deux versions
+- **WHEN** `main` reçoit un commit alors que la version `1.4.6` est encore en brouillon
+- **THEN** la production s'arrête avec un message demandant de supprimer le brouillon ou de changer la version
+- **AND** le brouillon existant est inchangé
 
 #### Scenario: Test en échec
 
@@ -70,7 +76,8 @@ jusqu'à sa publication manuelle.
 #### Scenario: Publication
 
 - **WHEN** le développeur publie la release après l'avoir essayée
-- **THEN** les postes la détectent à leur prochaine recherche
+- **THEN** le tag `v<version>` est créé sur le commit compilé
+- **AND** les postes la détectent à leur prochaine recherche
 
 #### Scenario: Retrait d'une version défectueuse
 
