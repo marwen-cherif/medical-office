@@ -24,8 +24,12 @@ router = APIRouter(prefix="/api", tags=["prestataires"])
 class PrestataireOut(BaseModel):
     id: int
     nom: str
+    company_name: Optional[str] = None
+    contact_firstname: Optional[str] = ""
+    contact_lastname: Optional[str] = ""
     prenom: str
     display: str
+    type: Optional[str] = None
     email: Optional[str] = None
     telephone: Optional[str] = None
     adresse: Optional[str] = None
@@ -34,7 +38,10 @@ class PrestataireOut(BaseModel):
 
 class PrestataireIn(BaseModel):
     nom: str
-    prenom: str = ""
+    contact_firstname: Optional[str] = ""
+    contact_lastname: Optional[str] = ""
+    prenom: Optional[str] = None  # absent = garder l'ancien (cf. prestataires_update)
+    type: Optional[str] = None
     email: Optional[str] = None
     telephone: Optional[str] = None
     adresse: Optional[str] = None
@@ -106,6 +113,14 @@ class DepenseOut(BaseModel):
     date_echeance: Optional[str] = None
     date_paiement: Optional[str] = None
     created_at: Optional[str] = None
+    commande_id: Optional[int] = None
+    commande_reference: Optional[str] = None
+    commande_patient_id: Optional[int] = None
+    commande_patient_nom: Optional[str] = None
+    commande_patient_prenom: Optional[str] = None
+    commande_nature_travail: Optional[str] = None
+    commande_dents: Optional[str] = None
+    commande_statut: Optional[str] = None
 
 
 class DepenseListOut(BaseModel):
@@ -165,8 +180,12 @@ def prestataire_out(p: repo.Prestataire) -> PrestataireOut:
     return PrestataireOut(
         id=p.id,
         nom=p.nom,
+        company_name=p.company_name,
+        contact_firstname=p.contact_firstname or "",
+        contact_lastname=p.contact_lastname or "",
         prenom=p.prenom,
         display=p.display,
+        type=p.type,
         email=p.email,
         telephone=p.telephone,
         adresse=p.adresse,
@@ -201,6 +220,14 @@ def depense_out(d: repo.Depense) -> DepenseOut:
         date_echeance=d.date_echeance,
         date_paiement=d.date_paiement,
         created_at=d.created_at,
+        commande_id=d.commande_id,
+        commande_reference=d.commande_reference,
+        commande_patient_id=d.commande_patient_id,
+        commande_patient_nom=d.commande_patient_nom,
+        commande_patient_prenom=d.commande_patient_prenom,
+        commande_nature_travail=d.commande_nature_travail,
+        commande_dents=d.commande_dents,
+        commande_statut=d.commande_statut,
     )
 
 
@@ -208,7 +235,10 @@ def _to_prestataire(body: PrestataireIn, pid: Optional[int] = None) -> repo.Pres
     return repo.Prestataire(
         id=pid,
         nom=body.nom.strip(),
+        contact_firstname=(body.contact_firstname or "").strip(),
+        contact_lastname=(body.contact_lastname or "").strip(),
         prenom=(body.prenom or "").strip(),
+        type=body.type or None,
         email=body.email or None,
         telephone=body.telephone or None,
         adresse=body.adresse or None,
@@ -221,11 +251,11 @@ def _to_prestataire(body: PrestataireIn, pid: Optional[int] = None) -> repo.Pres
 
 @router.get("/prestataires", response_model=PrestataireListOut)
 def prestataires_list(
-    search: str = "", limit: Optional[int] = 20, offset: int = 0
+    search: str = "", type: Optional[str] = None, limit: Optional[int] = 20, offset: int = 0
 ) -> PrestataireListOut:
     with core.db() as conn:
-        items = repo.list_prestataires(conn, search=search, limit=limit, offset=offset)
-        total = repo.count_prestataires(conn, search=search)
+        items = repo.list_prestataires(conn, search=search, type=type, limit=limit, offset=offset)
+        total = repo.count_prestataires(conn, search=search, type=type)
     return PrestataireListOut(items=[prestataire_out(p) for p in items], total=total)
 
 
@@ -300,7 +330,17 @@ def prestataires_update(prestataire_id: int, body: PrestataireIn) -> Prestataire
                     f"Prestataire introuvable : {prestataire_id}",
                     status=404,
                 )
-            repo.update_prestataire(conn, _to_prestataire(body, prestataire_id))
+            p = _to_prestataire(body, prestataire_id)
+            # Le formulaire n'envoie plus `prenom` : garder l'ancien tant qu'aucun
+            # contact ne l'a remplace.
+            if "prenom" not in body.model_fields_set and not (
+                p.contact_firstname
+                or p.contact_lastname
+                or existing.contact_firstname
+                or existing.contact_lastname
+            ):
+                p.prenom = existing.prenom
+            repo.update_prestataire(conn, p)
             repo.log_audit(conn, "prestataire_modifie", {"id": prestataire_id})
             p = repo.get_prestataire(conn, prestataire_id)
         return prestataire_out(p)

@@ -5,7 +5,8 @@ import { PAGE_SIZE } from '@/components/common/Pagination';
 import type { DepenseIn, PrestataireIn, ReglementDepenseIn } from '@/api/types';
 
 export const prKeys = {
-  list: (search: string, page: number) => ['prestataires', { search, page }] as const,
+  list: (search: string, page: number, type?: string) => ['prestataires', { search, page, type }] as const,
+  all: (type?: string) => ['prestataires', 'all', type] as const,
   detail: (id: number) => ['prestataires', id] as const,
   factures: (id: number, page: number) => ['factures', id, page] as const,
   depenses: (id: number, page: number) => ['pr-depenses', id, page] as const,
@@ -22,28 +23,41 @@ function invalidate(qc: ReturnType<typeof useQueryClient>, id?: number) {
   }
 }
 
-export function usePrestataires(search: string, page: number) {
+export function usePrestataires(search: string, page: number, type?: string) {
   return useQuery({
-    queryKey: prKeys.list(search, page),
+    queryKey: prKeys.list(search, page, type),
     queryFn: async () =>
       unwrap(
         await client.GET('/api/prestataires', {
-          params: { query: { search, limit: PAGE_SIZE, offset: page * PAGE_SIZE } },
+          params: { query: { search, type, limit: PAGE_SIZE, offset: page * PAGE_SIZE } },
         })
       ),
   });
 }
 
-/** Tous les prestataires (pour un sélecteur recherchable, sans pagination). */
-export function useAllPrestataires() {
+/** Tous les prestataires (pour un sélecteur recherchable, optionnellement filtré par type). */
+export function useAllPrestataires(type?: string) {
   return useQuery({
-    queryKey: ['prestataires', 'all'],
+    queryKey: prKeys.all(type),
     queryFn: async () =>
       unwrap(
         await client.GET('/api/prestataires', {
-          params: { query: { search: '', limit: 1000, offset: 0 } },
+          params: { query: { search: '', type, limit: 1000, offset: 0 } },
         })
       ),
+  });
+}
+
+export function useSearchPrestataires(search: string, type?: string) {
+  return useQuery({
+    queryKey: ['prestataires', 'search', search, type],
+    queryFn: async () =>
+      unwrap(
+        await client.GET('/api/prestataires', {
+          params: { query: { search, type, limit: 30, offset: 0 } },
+        })
+      ),
+    placeholderData: (prev) => prev,
   });
 }
 

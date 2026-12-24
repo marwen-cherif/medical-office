@@ -1,5 +1,8 @@
+import configparser
+import re
 from pathlib import Path
-from src.config import load_config
+
+from src.config import app_dir, load_config
 
 
 def test_load_config(tmp_path: Path):
@@ -81,3 +84,19 @@ template_id = 12345
     assert (
         cfg.whatsapp.message_repli == "Bonjour <PRENOM> <NOM>, voici votre <DOCUMENT>."
     )
+    assert cfg.prestataire_score.weight_delai == 0.50
+    assert cfg.prestataire_score.bonus_avance_2j == 1.15
+
+
+def test_default_config_has_no_secret():
+    """L'installeur est public : le modèle embarqué ne doit contenir aucun secret."""
+    cfg = configparser.ConfigParser(interpolation=None)
+    cfg.read(app_dir() / "config.default.ini", encoding="utf-8")
+    filled = [
+        f"[{section}] {name}"
+        for section in cfg.sections()
+        for name, value in cfg.items(section)
+        if re.search(r"key|secret|token|password", name) and value
+    ]
+    assert cfg.has_option("mailjet", "api_secret")  # le fichier a bien été lu
+    assert filled == []

@@ -13,7 +13,6 @@ import {
   Send,
   Trash2,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Pagination } from '@/components/common/Pagination';
 import { RowActions } from '@/components/common/RowActions';
@@ -224,21 +223,7 @@ export function DocumentsTab({
   }
 
   return (
-    <div className="space-y-4 pt-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="flex-1 text-lg font-semibold text-ink">Documents</h2>
-        <Tooltip label="Note d'honoraires" shortcut="alt+n">
-          <Button variant="secondary" onClick={() => setGen({ mode: 'note' })}>
-            <FileText className="size-4" /> Note d&apos;honoraires
-          </Button>
-        </Tooltip>
-        <Tooltip label="Générer un document" shortcut="alt+d">
-          <Button onClick={() => setGen({ mode: 'generic' })}>
-            <FileText className="size-4" /> Générer un document
-          </Button>
-        </Tooltip>
-      </div>
-
+    <div className="space-y-4">
       {list.isLoading && <p className="text-sm text-muted">Chargement…</p>}
       {list.isError && <p className="text-sm text-red">{humanizeError(list.error)}</p>}
 

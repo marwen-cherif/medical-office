@@ -188,6 +188,19 @@ Colonne `lu` (INTEGER 0/1) : flag de lecture UI distinct de `etat`. Badge cloche
 format) is the key: if a file / `documents` row already exists it's skipped. Forcing a
 regeneration/resend means removing the file/row or resetting its status.
 
+### Mise à jour de l'application (capability `installation-mise-a-jour`)
+
+- `apps/web/src-tauri/src/updates.rs` — recherche (démarrage puis toutes les 6 h), téléchargement
+  et installation via `tauri-plugin-updater`, depuis la dernière release GitHub **publiée**. Côté
+  Rust exprès : si le sidecar ne démarre pas, aucune fenêtre ne s'ouvre et `repair_or_exit`
+  installe le correctif disponible. Échecs journalisés dans `data/logs/updater.log`.
+- `apps/web/src/hooks/appUpdate.ts` — notification et clic. L'installation est refusée si
+  `GET /api/health` renvoie `busy` (toute opération longue doit passer par `submit_job`).
+- `.github/workflows/release.yml` — un tag `v<version de apps/web/package.json>` produit une
+  release en brouillon. Procédure et clé de signature : `README.md`, « Publishing a Version ».
+- **Jamais de secret applicatif en CI ni dans `config.default.ini`** : l'installeur est public.
+- Ne rien modifier dans l'installeur après `tauri build` (signature invalidée, mise à jour rejetée).
+
 ### Placeholder convention
 
 Templates use literal `<UPPERCASE_TAG>` markers (regex `<([A-Z0-9_]+)>` in

@@ -15,6 +15,8 @@ import {
 import { humanizeError } from '@/lib/errors';
 import { useCreatePrestataire, useUpdatePrestataire } from '@/hooks/prestataires';
 import type { Prestataire } from '@/api/types';
+import { Combobox } from '@/components/common/Combobox';
+import { PRESTATAIRE_TYPE_OPTIONS } from '@/lib/prestataires';
 
 export function PrestataireFormDialog({
   target,
@@ -31,7 +33,9 @@ export function PrestataireFormDialog({
 
   const [form, setForm] = useState({
     nom: '',
-    prenom: '',
+    contact_firstname: '',
+    contact_lastname: '',
+    type: '',
     email: '',
     telephone: '',
     adresse: '',
@@ -42,11 +46,22 @@ export function PrestataireFormDialog({
 
   useEffect(() => {
     if (target === 'new') {
-      setForm({ nom: '', prenom: '', email: '', telephone: '', adresse: '', notes: '' });
+      setForm({
+        nom: '',
+        contact_firstname: '',
+        contact_lastname: '',
+        type: '',
+        email: '',
+        telephone: '',
+        adresse: '',
+        notes: '',
+      });
     } else if (target) {
       setForm({
         nom: target.nom,
-        prenom: target.prenom ?? '',
+        contact_firstname: target.contact_firstname ?? '',
+        contact_lastname: target.contact_lastname ?? '',
+        type: target.type ?? '',
         email: target.email ?? '',
         telephone: target.telephone ?? '',
         adresse: target.adresse ?? '',
@@ -60,10 +75,12 @@ export function PrestataireFormDialog({
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   function submit() {
-    if (!form.nom.trim()) return setError('Le nom / la raison sociale est obligatoire.');
+    if (!form.nom.trim()) return setError('La raison sociale est obligatoire.');
     const body = {
       nom: form.nom.trim(),
-      prenom: form.prenom.trim(),
+      contact_firstname: form.contact_firstname.trim() || null,
+      contact_lastname: form.contact_lastname.trim() || null,
+      type: form.type || null,
       email: form.email.trim() || null,
       telephone: form.telephone.trim() || null,
       adresse: form.adresse.trim() || null,
@@ -104,24 +121,63 @@ export function PrestataireFormDialog({
             <SheetTitle>{isEdit ? 'Modifier le prestataire' : 'Nouveau prestataire'}</SheetTitle>
           </SheetHeader>
           <SheetBody className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="p-nom">Raison sociale</Label>
+              <Input
+                id="p-nom"
+                autoFocus
+                placeholder="ex: Laboratoire Dentaire Apex"
+                value={form.nom}
+                onChange={(e) => set('nom')(e.target.value)}
+              />
+            </div>
+            {isEdit && target?.prenom && (
+              <div className="rounded-md border border-amber-200 bg-amber-50/80 p-2.5 space-y-1.5">
+                <div className="text-xs font-medium text-amber-900 flex items-center justify-between">
+                  <span>Ancien prénom (donnée historique à migrer)</span>
+                  <span className="text-[10px] text-amber-700">Copiez dans les champs ci-dessous</span>
+                </div>
+                <Input
+                  readOnly
+                  value={target.prenom}
+                  className="bg-white text-xs text-ink font-mono border-amber-300 select-all"
+                />
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label htmlFor="p-nom">Nom / Raison sociale</Label>
+                <Label htmlFor="p-contact-firstname">Prénom du contact</Label>
                 <Input
-                  id="p-nom"
-                  autoFocus
-                  value={form.nom}
-                  onChange={(e) => set('nom')(e.target.value)}
+                  id="p-contact-firstname"
+                  placeholder="ex: Jean"
+                  value={form.contact_firstname}
+                  onChange={(e) => set('contact_firstname')(e.target.value)}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="p-prenom">Prénom</Label>
+                <Label htmlFor="p-contact-lastname">Nom du contact</Label>
                 <Input
-                  id="p-prenom"
-                  value={form.prenom}
-                  onChange={(e) => set('prenom')(e.target.value)}
+                  id="p-contact-lastname"
+                  placeholder="ex: Dupont"
+                  value={form.contact_lastname}
+                  onChange={(e) => set('contact_lastname')(e.target.value)}
                 />
               </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="p-type">Type / Activité du prestataire</Label>
+              <Combobox
+                id="p-type"
+                options={PRESTATAIRE_TYPE_OPTIONS}
+                value={form.type}
+                onChange={(val) => set('type')(val)}
+                placeholder="Sélectionner ou rechercher un type..."
+                searchPlaceholder="Rechercher (ex: prothésiste, implant, maintenance, DASRI...)"
+                allowClear
+                creatable
+                createLabel={(q) => `Utiliser le type « ${q} »`}
+                className="w-full justify-between font-normal"
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">

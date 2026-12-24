@@ -26,6 +26,7 @@ def register_all(app: FastAPI) -> None:
     app.state._routers_registered = True
     from . import (
         clinical,
+        commandes_empreintes,
         dashboard,
         documents,
         finances,
@@ -41,6 +42,7 @@ def register_all(app: FastAPI) -> None:
         documents,
         finances,
         prestataires,
+        commandes_empreintes,
         jobs,
         dashboard,
         rappels,

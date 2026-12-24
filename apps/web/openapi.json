@@ -2104,6 +2104,182 @@
         }
       }
     },
+    "/api/settings/rappels": {
+      "get": {
+        "tags": ["settings"],
+        "summary": "Settings Get Rappels",
+        "description": "Lit les paramètres Rappels et l'état courant du worker tray de fond.\n\nLes champs `task_*` reflètent désormais l'inscription au démarrage\n(HKCU\\...\\Run) du worker tray `crm-tray.exe`, et non plus l'ancienne\ntâche planifiée `schtasks`. Conservés pour compatibilité du frontend.",
+        "operationId": "settings_get_rappels_api_settings_rappels_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RappelsSettingsOut" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["settings"],
+        "summary": "Settings Set Rappels",
+        "description": "Met à jour les paramètres Rappels.\n\nL'intervalle est relu par le worker tray à chaque cycle (meta\n`rappels_scheduler_interval`) — pas besoin de réinstaller quoi que ce soit.",
+        "operationId": "settings_set_rappels_api_settings_rappels_put",
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/RappelsSettingsIn" } }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OkOut" } }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/rappels/install-task": {
+      "post": {
+        "tags": ["settings"],
+        "summary": "Settings Install Rappels Task",
+        "description": "Force la (ré)installation de l'autostart du worker tray (HKCU Run).\n\nUtile si l'entrée a été supprimée manuellement ou si l'exe a été déplacé.\nNettoie aussi l'ancienne tâche planifiée `schtasks` si elle traîne.",
+        "operationId": "settings_install_rappels_task_api_settings_rappels_install_task_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RappelsSettingsOut" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/rappels/test-notification": {
+      "post": {
+        "tags": ["settings"],
+        "summary": "Settings Test Rappels Notification",
+        "description": "Émet une notification test Windows 11.\n\nJournalise le diagnostic (OS, disponibilité PowerShell/pywin32/plyer, moteur\nutilisé) via le logger `crm.service` — qui écrit déjà dans `logs/service.log`\n(RotatingFileHandler), évitant un fichier ad hoc qui grandirait sans limite.",
+        "operationId": "settings_test_rappels_notification_api_settings_rappels_test_notification_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OkOut" } }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
     "/api/patients": {
       "get": {
         "tags": ["patients"],
@@ -2220,6 +2396,60 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/DuplicateWarning" } }
             },
             "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/patients/export": {
+      "post": {
+        "tags": ["patients"],
+        "summary": "Patients Export",
+        "description": "Exporte la liste filtree en .xlsx sur le poste, puis ouvre le fichier\n(meme modele « cote serveur » que l'export du referentiel d'actes).",
+        "operationId": "patients_export_api_patients_export_post",
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PatientExportIn" } }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PatientExportOut" } }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -4513,6 +4743,12 @@
             "schema": { "type": "string", "default": "", "title": "Search" }
           },
           {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Type" }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -5519,6 +5755,490 @@
         }
       }
     },
+    "/api/commandes-empreintes": {
+      "get": {
+        "tags": ["commandes-empreintes"],
+        "summary": "List Commandes",
+        "operationId": "list_commandes_api_commandes_empreintes_get",
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "integer" }, { "type": "null" }],
+              "title": "Patient Id"
+            }
+          },
+          {
+            "name": "prestataire_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "integer" }, { "type": "null" }],
+              "title": "Prestataire Id"
+            }
+          },
+          {
+            "name": "statut",
+            "in": "query",
+            "required": false,
+            "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Statut" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Q" }
+          },
+          {
+            "name": "date_debut",
+            "in": "query",
+            "required": false,
+            "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Date Debut" }
+          },
+          {
+            "name": "date_fin",
+            "in": "query",
+            "required": false,
+            "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Date Fin" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Limit" }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "default": 0, "title": "Offset" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CommandeEmpreinteListOut" }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["commandes-empreintes"],
+        "summary": "Create Commande",
+        "operationId": "create_commande_api_commandes_empreintes_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CommandeEmpreinteIn" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CommandeEmpreinteOut" }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/commandes-empreintes/stats-prestataires": {
+      "get": {
+        "tags": ["commandes-empreintes"],
+        "summary": "Get Stats Prestataires",
+        "operationId": "get_stats_prestataires_api_commandes_empreintes_stats_prestataires_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/LabStatsListOut" } }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/commandes-empreintes/{commande_id}": {
+      "get": {
+        "tags": ["commandes-empreintes"],
+        "summary": "Get Commande",
+        "operationId": "get_commande_api_commandes_empreintes__commande_id__get",
+        "parameters": [
+          {
+            "name": "commande_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "title": "Commande Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CommandeEmpreinteOut" }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["commandes-empreintes"],
+        "summary": "Update Commande",
+        "operationId": "update_commande_api_commandes_empreintes__commande_id__put",
+        "parameters": [
+          {
+            "name": "commande_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "title": "Commande Id" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CommandeEmpreinteIn" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CommandeEmpreinteOut" }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["commandes-empreintes"],
+        "summary": "Delete Commande",
+        "operationId": "delete_commande_api_commandes_empreintes__commande_id__delete",
+        "parameters": [
+          {
+            "name": "commande_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "title": "Commande Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/OkOut" } }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/commandes-empreintes/{commande_id}/statut": {
+      "put": {
+        "tags": ["commandes-empreintes"],
+        "summary": "Update Commande Statut",
+        "operationId": "update_commande_statut_api_commandes_empreintes__commande_id__statut_put",
+        "parameters": [
+          {
+            "name": "commande_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "title": "Commande Id" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/StatutUpdateIn" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CommandeEmpreinteOut" }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/commandes-empreintes/bulk-statut": {
+      "post": {
+        "tags": ["commandes-empreintes"],
+        "summary": "Bulk Update Statut",
+        "operationId": "bulk_update_statut_api_commandes_empreintes_bulk_statut_post",
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/BulkStatutIn" } }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BulkStatutOut" } }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs": {
       "get": {
         "tags": ["jobs"],
@@ -5820,6 +6540,620 @@
           }
         }
       }
+    },
+    "/api/rappels": {
+      "post": {
+        "tags": ["rappels"],
+        "summary": "Rappels Create",
+        "description": "Crée un nouveau rappel (avec validation métier).",
+        "operationId": "rappels_create_api_rappels_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/RappelIn" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RappelOut" } }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["rappels"],
+        "summary": "Rappels List",
+        "description": "Liste les rappels, filtrables par état (virgule-séparés) et/ou patient.",
+        "operationId": "rappels_list_api_rappels_get",
+        "parameters": [
+          {
+            "name": "etat",
+            "in": "query",
+            "required": false,
+            "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Etat" }
+          },
+          {
+            "name": "patient_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "integer" }, { "type": "null" }],
+              "title": "Patient Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "integer" }, { "type": "null" }],
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "default": 0, "title": "Offset" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RappelListOut" } }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rappels/count-actifs": {
+      "get": {
+        "tags": ["rappels"],
+        "summary": "Rappels Count Actifs",
+        "description": "Nombre de rappels actifs non lus pour le badge cloche.\n\nActifs = etat IN ('du', 'a_envoyer') AND lu = 0.",
+        "operationId": "rappels_count_actifs_api_rappels_count_actifs_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/CountActifsOut" } }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/rappels/process-dus": {
+      "post": {
+        "tags": ["rappels"],
+        "summary": "Rappels Process Dus",
+        "description": "Traite les rappels échus (filet de sécurité au démarrage du frontend).\n\nEffectue la transition atomique planifie → du/a_envoyer pour tous les\nrappels dont l'échéance est dépassée. Idempotent : seuls les rappels à\nl'état `planifie` sont touchés (cf. `rappels.traiter_rappels_dus`).\n\nAppelé par le frontend au montage pour garantir que le badge et la liste\nreflètent les rappels dus, même si la tâche planifiée Windows n'a pas tourné\ndepuis l'ouverture précédente.",
+        "operationId": "rappels_process_dus_api_rappels_process_dus_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProcessDusOut" } }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/rappels/{rappel_id}": {
+      "get": {
+        "tags": ["rappels"],
+        "summary": "Rappels Get",
+        "operationId": "rappels_get_api_rappels__rappel_id__get",
+        "parameters": [
+          {
+            "name": "rappel_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "title": "Rappel Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RappelOut" } }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["rappels"],
+        "summary": "Rappels Update",
+        "description": "Modifie un rappel. Refusé si l'état ne le permet plus (envoyé/traité/annulé).",
+        "operationId": "rappels_update_api_rappels__rappel_id__put",
+        "parameters": [
+          {
+            "name": "rappel_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "title": "Rappel Id" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/RappelIn" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RappelOut" } }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rappels/{rappel_id}/ignorer": {
+      "patch": {
+        "tags": ["rappels"],
+        "summary": "Rappels Ignorer",
+        "description": "Ignore un rappel depuis la cloche.\n\n- alerte_interne (état 'du')    → passe à 'traite'\n- message_patient (état 'a_envoyer') → reste 'a_envoyer', lu=1 (sort du badge)",
+        "operationId": "rappels_ignorer_api_rappels__rappel_id__ignorer_patch",
+        "parameters": [
+          {
+            "name": "rappel_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "title": "Rappel Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RappelOut" } }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rappels/{rappel_id}/envoye": {
+      "patch": {
+        "tags": ["rappels"],
+        "summary": "Rappels Marquer Envoye",
+        "description": "Marque un rappel comme envoyé après confirmation de l'envoi WhatsApp.",
+        "operationId": "rappels_marquer_envoye_api_rappels__rappel_id__envoye_patch",
+        "parameters": [
+          {
+            "name": "rappel_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "title": "Rappel Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RappelOut" } }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rappels/{rappel_id}/traite": {
+      "patch": {
+        "tags": ["rappels"],
+        "summary": "Rappels Marquer Traite",
+        "description": "Marque un rappel comme traité manuellement.",
+        "operationId": "rappels_marquer_traite_api_rappels__rappel_id__traite_patch",
+        "parameters": [
+          {
+            "name": "rappel_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "title": "Rappel Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RappelOut" } }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rappels/{rappel_id}/annuler": {
+      "patch": {
+        "tags": ["rappels"],
+        "summary": "Rappels Annuler",
+        "description": "Annule un rappel. Empêche toute mise en file ou notification future.",
+        "operationId": "rappels_annuler_api_rappels__rappel_id__annuler_patch",
+        "parameters": [
+          {
+            "name": "rappel_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "title": "Rappel Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RappelOut" } }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rappels/{rappel_id}/whatsapp-link": {
+      "get": {
+        "tags": ["rappels"],
+        "summary": "Rappels Whatsapp Link",
+        "description": "Construit le lien wa.me pour un rappel de type message_patient.\n\nSi `phone_id` est fourni, utilise ce numéro spécifique (sélecteur multi-numéros).\nSinon utilise le premier numéro is_whatsapp=1 du patient.",
+        "operationId": "rappels_whatsapp_link_api_rappels__rappel_id__whatsapp_link_get",
+        "parameters": [
+          {
+            "name": "rappel_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "title": "Rappel Id" }
+          },
+          {
+            "name": "phone_id",
+            "in": "query",
+            "required": false,
+            "schema": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Phone Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/WhatsAppLinkOut" } }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6008,6 +7342,21 @@
         "required": ["file"],
         "title": "Body_facture_import_api_prestataires__prestataire_id__factures_post"
       },
+      "BulkStatutIn": {
+        "properties": {
+          "ids": { "items": { "type": "integer" }, "type": "array", "title": "Ids" },
+          "statut": { "type": "string", "title": "Statut" }
+        },
+        "type": "object",
+        "required": ["ids", "statut"],
+        "title": "BulkStatutIn"
+      },
+      "BulkStatutOut": {
+        "properties": { "count": { "type": "integer", "title": "Count" } },
+        "type": "object",
+        "required": ["count"],
+        "title": "BulkStatutOut"
+      },
       "CascadeIn": {
         "properties": {
           "montant": { "type": "number", "title": "Montant" },
@@ -6130,6 +7479,148 @@
         "required": ["notes_en_attente", "isoles", "plans", "total_a_regler"],
         "title": "ClinicalOut"
       },
+      "CommandeEmpreinteIn": {
+        "properties": {
+          "patient_id": { "type": "integer", "title": "Patient Id" },
+          "prestataire_id": { "type": "integer", "title": "Prestataire Id" },
+          "nature_travail": { "type": "string", "title": "Nature Travail" },
+          "date_empreinte": { "type": "string", "title": "Date Empreinte" },
+          "delai_jours": { "type": "integer", "title": "Delai Jours", "default": 7 },
+          "type_workflow": { "type": "string", "title": "Type Workflow", "default": "simple" },
+          "date_livraison_estimee": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Date Livraison Estimee"
+          },
+          "marque_implant": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Marque Implant"
+          },
+          "materiau": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Materiau" },
+          "teinte": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Teinte" },
+          "dents": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Dents" },
+          "prix_prestataire": { "type": "number", "title": "Prix Prestataire", "default": 0.0 },
+          "lien_3shape": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Lien 3Shape"
+          },
+          "notes": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Notes" },
+          "prestation_ids": {
+            "anyOf": [{ "items": { "type": "integer" }, "type": "array" }, { "type": "null" }],
+            "title": "Prestation Ids"
+          }
+        },
+        "type": "object",
+        "required": ["patient_id", "prestataire_id", "nature_travail", "date_empreinte"],
+        "title": "CommandeEmpreinteIn"
+      },
+      "CommandeEmpreinteListOut": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/CommandeEmpreinteOut" },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": { "type": "integer", "title": "Total" }
+        },
+        "type": "object",
+        "required": ["items", "total"],
+        "title": "CommandeEmpreinteListOut"
+      },
+      "CommandeEmpreinteOut": {
+        "properties": {
+          "id": { "type": "integer", "title": "Id" },
+          "patient_id": { "type": "integer", "title": "Patient Id" },
+          "prestataire_id": { "type": "integer", "title": "Prestataire Id" },
+          "depense_id": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Depense Id"
+          },
+          "type_workflow": { "type": "string", "title": "Type Workflow" },
+          "statut": { "type": "string", "title": "Statut" },
+          "date_empreinte": { "type": "string", "title": "Date Empreinte" },
+          "delai_jours": { "type": "integer", "title": "Delai Jours" },
+          "date_livraison_estimee": { "type": "string", "title": "Date Livraison Estimee" },
+          "date_livraison_reelle": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Date Livraison Reelle"
+          },
+          "date_pose": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Date Pose"
+          },
+          "motif_retouche": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Motif Retouche"
+          },
+          "date_renvoi_labo": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Date Renvoi Labo"
+          },
+          "nature_travail": { "type": "string", "title": "Nature Travail" },
+          "marque_implant": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Marque Implant"
+          },
+          "materiau": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Materiau" },
+          "teinte": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Teinte" },
+          "dents": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Dents" },
+          "prix_prestataire": { "type": "number", "title": "Prix Prestataire", "default": 0.0 },
+          "lien_3shape": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Lien 3Shape"
+          },
+          "notes": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Notes" },
+          "reference": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Reference"
+          },
+          "created_at": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Updated At"
+          },
+          "patient_nom": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Patient Nom"
+          },
+          "patient_prenom": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Patient Prenom"
+          },
+          "prestataire_nom": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Prestataire Nom"
+          },
+          "prestation_ids": {
+            "items": { "type": "integer" },
+            "type": "array",
+            "title": "Prestation Ids",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "patient_id",
+          "prestataire_id",
+          "type_workflow",
+          "statut",
+          "date_empreinte",
+          "delai_jours",
+          "date_livraison_estimee",
+          "nature_travail"
+        ],
+        "title": "CommandeEmpreinteOut"
+      },
+      "CountActifsOut": {
+        "properties": { "count": { "type": "integer", "title": "Count" } },
+        "type": "object",
+        "required": ["count"],
+        "title": "CountActifsOut"
+      },
       "CreanceOut": {
         "properties": {
           "nature": { "type": "string", "title": "Nature" },
@@ -6156,11 +7647,36 @@
             "items": { "$ref": "#/components/schemas/AuditLine" },
             "type": "array",
             "title": "Recent Activity"
+          },
+          "delai_pose": { "$ref": "#/components/schemas/DelaiPoseOut" }
+        },
+        "type": "object",
+        "required": ["kpis", "documents_by_type", "recent_activity", "delai_pose"],
+        "title": "DashboardOut"
+      },
+      "DelaiPoseBreakdown": {
+        "properties": {
+          "mois": { "type": "string", "title": "Mois" },
+          "total": { "type": "integer", "title": "Total" },
+          "delai_moyen": { "type": "number", "title": "Delai Moyen" }
+        },
+        "type": "object",
+        "required": ["mois", "total", "delai_moyen"],
+        "title": "DelaiPoseBreakdown"
+      },
+      "DelaiPoseOut": {
+        "properties": {
+          "delai_moyen_global": { "type": "number", "title": "Delai Moyen Global" },
+          "total_posees": { "type": "integer", "title": "Total Posees" },
+          "breakdown_mensuel": {
+            "items": { "$ref": "#/components/schemas/DelaiPoseBreakdown" },
+            "type": "array",
+            "title": "Breakdown Mensuel"
           }
         },
         "type": "object",
-        "required": ["kpis", "documents_by_type", "recent_activity"],
-        "title": "DashboardOut"
+        "required": ["delai_moyen_global", "total_posees", "breakdown_mensuel"],
+        "title": "DelaiPoseOut"
       },
       "DepenseIn": {
         "properties": {
@@ -6223,6 +7739,38 @@
           "created_at": {
             "anyOf": [{ "type": "string" }, { "type": "null" }],
             "title": "Created At"
+          },
+          "commande_id": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Commande Id"
+          },
+          "commande_reference": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Commande Reference"
+          },
+          "commande_patient_id": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Commande Patient Id"
+          },
+          "commande_patient_nom": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Commande Patient Nom"
+          },
+          "commande_patient_prenom": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Commande Patient Prenom"
+          },
+          "commande_nature_travail": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Commande Nature Travail"
+          },
+          "commande_dents": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Commande Dents"
+          },
+          "commande_statut": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Commande Statut"
           }
         },
         "type": "object",
@@ -6551,7 +8099,12 @@
       "FeaturesSettingsIn": {
         "properties": {
           "whatsapp_api_enabled": { "type": "boolean", "title": "Whatsapp Api Enabled" },
-          "emailing_enabled": { "type": "boolean", "title": "Emailing Enabled" }
+          "emailing_enabled": { "type": "boolean", "title": "Emailing Enabled" },
+          "commandes_empreintes_enabled": {
+            "type": "boolean",
+            "title": "Commandes Empreintes Enabled",
+            "default": false
+          }
         },
         "type": "object",
         "required": ["whatsapp_api_enabled", "emailing_enabled"],
@@ -6560,7 +8113,12 @@
       "FeaturesSettingsOut": {
         "properties": {
           "whatsapp_api_enabled": { "type": "boolean", "title": "Whatsapp Api Enabled" },
-          "emailing_enabled": { "type": "boolean", "title": "Emailing Enabled" }
+          "emailing_enabled": { "type": "boolean", "title": "Emailing Enabled" },
+          "commandes_empreintes_enabled": {
+            "type": "boolean",
+            "title": "Commandes Empreintes Enabled",
+            "default": false
+          }
         },
         "type": "object",
         "required": ["whatsapp_api_enabled", "emailing_enabled"],
@@ -6777,10 +8335,11 @@
           "status": { "type": "string", "title": "Status" },
           "version": { "type": "string", "title": "Version" },
           "build": { "type": "string", "title": "Build" },
-          "schema_version": { "type": "integer", "title": "Schema Version" }
+          "schema_version": { "type": "integer", "title": "Schema Version" },
+          "busy": { "type": "boolean", "title": "Busy" }
         },
         "type": "object",
-        "required": ["status", "version", "build", "schema_version"],
+        "required": ["status", "version", "build", "schema_version", "busy"],
         "title": "HealthOut"
       },
       "JobAcceptedOut": {
@@ -6903,6 +8462,43 @@
           "solde_net"
         ],
         "title": "KpisOut"
+      },
+      "LabStatOut": {
+        "properties": {
+          "prestataire_id": { "type": "integer", "title": "Prestataire Id" },
+          "prestataire_nom": { "type": "string", "title": "Prestataire Nom" },
+          "total_commandes": { "type": "integer", "title": "Total Commandes" },
+          "total_livrees": { "type": "integer", "title": "Total Livrees" },
+          "taux_ponctualite": { "type": "number", "title": "Taux Ponctualite" },
+          "delai_moyen_reel": { "type": "number", "title": "Delai Moyen Reel" },
+          "taux_retouche": { "type": "number", "title": "Taux Retouche" },
+          "total_engage": { "type": "number", "title": "Total Engage" },
+          "score_qualite": { "type": "number", "title": "Score Qualite", "default": 100.0 }
+        },
+        "type": "object",
+        "required": [
+          "prestataire_id",
+          "prestataire_nom",
+          "total_commandes",
+          "total_livrees",
+          "taux_ponctualite",
+          "delai_moyen_reel",
+          "taux_retouche",
+          "total_engage"
+        ],
+        "title": "LabStatOut"
+      },
+      "LabStatsListOut": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/LabStatOut" },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": ["items"],
+        "title": "LabStatsListOut"
       },
       "MailTemplateIn": {
         "properties": {
@@ -7027,6 +8623,23 @@
           "total_a_regler"
         ],
         "title": "PatientDetailOut"
+      },
+      "PatientExportIn": {
+        "properties": {
+          "search": { "type": "string", "title": "Search", "default": "" },
+          "filtre": { "type": "string", "title": "Filtre", "default": "tous" }
+        },
+        "type": "object",
+        "title": "PatientExportIn"
+      },
+      "PatientExportOut": {
+        "properties": {
+          "path": { "type": "string", "title": "Path" },
+          "count": { "type": "integer", "title": "Count" }
+        },
+        "type": "object",
+        "required": ["path", "count"],
+        "title": "PatientExportOut"
       },
       "PatientIn": {
         "properties": {
@@ -7186,7 +8799,18 @@
       "PrestataireIn": {
         "properties": {
           "nom": { "type": "string", "title": "Nom" },
-          "prenom": { "type": "string", "title": "Prenom", "default": "" },
+          "contact_firstname": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Contact Firstname",
+            "default": ""
+          },
+          "contact_lastname": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Contact Lastname",
+            "default": ""
+          },
+          "prenom": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Prenom" },
+          "type": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Type" },
           "email": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Email" },
           "telephone": {
             "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -7217,8 +8841,23 @@
         "properties": {
           "id": { "type": "integer", "title": "Id" },
           "nom": { "type": "string", "title": "Nom" },
+          "company_name": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Company Name"
+          },
+          "contact_firstname": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Contact Firstname",
+            "default": ""
+          },
+          "contact_lastname": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Contact Lastname",
+            "default": ""
+          },
           "prenom": { "type": "string", "title": "Prenom" },
           "display": { "type": "string", "title": "Display" },
+          "type": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Type" },
           "email": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Email" },
           "telephone": {
             "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -7302,7 +8941,13 @@
             "title": "Date Acte"
           },
           "dents": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Dents" },
-          "note": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Note" }
+          "note": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Note" },
+          "prosthetic_orders": {
+            "items": { "$ref": "#/components/schemas/ProstheticOrderSummary" },
+            "type": "array",
+            "title": "Prosthetic Orders",
+            "default": []
+          }
         },
         "type": "object",
         "required": [
@@ -7368,6 +9013,131 @@
         "required": ["printers"],
         "title": "PrintersOut"
       },
+      "ProcessDusOut": {
+        "properties": { "processed": { "type": "integer", "title": "Processed" } },
+        "type": "object",
+        "required": ["processed"],
+        "title": "ProcessDusOut",
+        "description": "Résultat du traitement des rappels dus (filet de sécurité au démarrage)."
+      },
+      "ProstheticOrderSummary": {
+        "properties": {
+          "order_id": { "type": "integer", "title": "Order Id" },
+          "order_reference": { "type": "string", "title": "Order Reference" },
+          "order_status": { "type": "string", "title": "Order Status" },
+          "prix_prestataire": { "type": "number", "title": "Prix Prestataire", "default": 0.0 }
+        },
+        "type": "object",
+        "required": ["order_id", "order_reference", "order_status"],
+        "title": "ProstheticOrderSummary"
+      },
+      "RappelIn": {
+        "properties": {
+          "type": { "type": "string", "title": "Type" },
+          "titre": { "type": "string", "title": "Titre" },
+          "echeance": { "type": "string", "title": "Echeance" },
+          "patient_id": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Patient Id"
+          },
+          "document_id": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Document Id"
+          },
+          "message": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Message" }
+        },
+        "type": "object",
+        "required": ["type", "titre", "echeance"],
+        "title": "RappelIn"
+      },
+      "RappelListOut": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/RappelOut" },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": { "type": "integer", "title": "Total" }
+        },
+        "type": "object",
+        "required": ["items", "total"],
+        "title": "RappelListOut"
+      },
+      "RappelOut": {
+        "properties": {
+          "id": { "type": "integer", "title": "Id" },
+          "type": { "type": "string", "title": "Type" },
+          "titre": { "type": "string", "title": "Titre" },
+          "echeance": { "type": "string", "title": "Echeance" },
+          "etat": { "type": "string", "title": "Etat" },
+          "lu": { "type": "boolean", "title": "Lu" },
+          "patient_id": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Patient Id"
+          },
+          "document_id": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Document Id"
+          },
+          "message": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Message" },
+          "created_at": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Created At"
+          },
+          "notified_at": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Notified At"
+          },
+          "sent_at": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Sent At" },
+          "patient_display": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Patient Display"
+          }
+        },
+        "type": "object",
+        "required": ["id", "type", "titre", "echeance", "etat", "lu"],
+        "title": "RappelOut"
+      },
+      "RappelsSettingsIn": {
+        "properties": {
+          "notifs_enabled": { "type": "boolean", "title": "Notifs Enabled" },
+          "scheduler_interval": { "type": "integer", "title": "Scheduler Interval" },
+          "default_country": { "type": "string", "title": "Default Country" }
+        },
+        "type": "object",
+        "required": ["notifs_enabled", "scheduler_interval", "default_country"],
+        "title": "RappelsSettingsIn"
+      },
+      "RappelsSettingsOut": {
+        "properties": {
+          "notifs_enabled": { "type": "boolean", "title": "Notifs Enabled" },
+          "scheduler_interval": { "type": "integer", "title": "Scheduler Interval" },
+          "default_country": { "type": "string", "title": "Default Country" },
+          "task_present": { "type": "boolean", "title": "Task Present" },
+          "task_enabled": { "type": "boolean", "title": "Task Enabled" },
+          "task_status": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Task Status"
+          },
+          "task_last_run": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Task Last Run"
+          },
+          "task_next_run": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Task Next Run"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notifs_enabled",
+          "scheduler_interval",
+          "default_country",
+          "task_present",
+          "task_enabled"
+        ],
+        "title": "RappelsSettingsOut"
+      },
       "ReglementDepenseIn": {
         "properties": {
           "versement": { "type": "number", "title": "Versement" },
@@ -7421,6 +9191,22 @@
         "type": "object",
         "required": ["du", "encaisse", "reste"],
         "title": "SoldeOut"
+      },
+      "StatutUpdateIn": {
+        "properties": {
+          "statut": { "type": "string", "title": "Statut" },
+          "motif_retouche": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Motif Retouche"
+          },
+          "delai_retouche_jours": {
+            "anyOf": [{ "type": "integer" }, { "type": "null" }],
+            "title": "Delai Retouche Jours"
+          }
+        },
+        "type": "object",
+        "required": ["statut"],
+        "title": "StatutUpdateIn"
       },
       "SummaryOut": {
         "properties": {
@@ -7496,6 +9282,15 @@
         "type": "object",
         "required": ["loc", "msg", "type"],
         "title": "ValidationError"
+      },
+      "WhatsAppLinkOut": {
+        "properties": {
+          "url": { "type": "string", "title": "Url" },
+          "phone_id": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Phone Id" }
+        },
+        "type": "object",
+        "required": ["url"],
+        "title": "WhatsAppLinkOut"
       },
       "WhatsAppSettingsIn": {
         "properties": {

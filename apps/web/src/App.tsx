@@ -14,9 +14,13 @@ import { Travaux } from '@/screens/Travaux';
 import { JobDetail } from '@/screens/JobDetail';
 import { Rappels } from '@/screens/Rappels';
 import { useRappelsStartup, ignoreRappelIds } from '@/hooks/rappels';
+import { useAppUpdate } from '@/hooks/appUpdate';
+
+import { CommandesEmpreintes } from '@/screens/CommandesEmpreintes';
 
 export default function App() {
   const navigate = useNavigate();
+  useAppUpdate();
   // Filet de sécurité au démarrage : traite les rappels dus + toast résumé si besoin.
   // Le clic sur le toast ignore les rappels (marquer lu/traité) ; « Voir » ouvre la liste.
   useRappelsStartup((count, ids) => {
@@ -52,6 +56,7 @@ export default function App() {
           <Route path="/travaux/jobs/:id" element={<JobDetail />} />
           <Route path="/prestataires" element={<Prestataires />} />
           <Route path="/prestataires/:id" element={<PrestataireDetail />} />
+          <Route path="/commandes-empreintes" element={<CommandesEmpreintes />} />
           <Route path="/parametrage" element={<Parametrage />} />
           <Route path="/rappels" element={<Rappels />} />
           <Route path="*" element={<Navigate to="/tableau-de-bord" replace />} />

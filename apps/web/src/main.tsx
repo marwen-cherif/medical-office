@@ -20,7 +20,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <HashRouter>
         <App />
       </HashRouter>
-      <Toaster richColors position="bottom-right" />
+      <Toaster richColors position="top-right" />
     </QueryClientProvider>
   </React.StrictMode>
 );

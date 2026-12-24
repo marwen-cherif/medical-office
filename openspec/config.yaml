@@ -14,6 +14,8 @@ context: |
   OpenSpec (SHALL, WHEN, THEN, les titres de sections normalisés, les
   commandes CLI). Ne pas les traduire.
 
+  CODE ET IMPLÉMENTATION : Tout le code source produit ou modifié lors de l'implémentation (variables, fonctions, composants, types, base de données, endpoints API, tests) DOIT être rédigé strictement en ANGLAIS.
+
 # Règles par artefact
 rules:
   proposal:

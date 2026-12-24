@@ -1,6 +1,8 @@
 // Empêche une console Windows de s'ouvrir en build release.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod updates;
+
 use std::sync::Mutex;
 
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
@@ -15,22 +17,33 @@ struct SidecarChild(Mutex<Option<CommandChild>>);
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(SidecarChild(Mutex::new(None)))
+        .manage(updates::PendingUpdate::default())
+        .invoke_handler(tauri::generate_handler![
+            updates::pending_update,
+            updates::install_update
+        ])
         .setup(|app| {
             let handle = app.handle().clone();
+            updates::start_background_check(handle.clone());
 
             // Démarre le sidecar Python sur un port éphémère ; on lit son stdout
             // pour récupérer le handshake (port effectif + jeton de session).
             // `CRM_PARENT_PID` = notre PID : le sidecar surveille ce process et se
             // termine si l'app meurt (même brutalement), évitant les sidecars
             // orphelins qui se disputent le `cabinet.db` (cf. crm/server.py).
-            let sidecar = handle
-                .shell()
-                .sidecar("crm-server")
-                .expect("binaire sidecar « crm-server » introuvable (externalBin)")
-                .args(["--port", "0"])
-                .env("CRM_PARENT_PID", std::process::id().to_string());
-            let (mut rx, child) = sidecar.spawn().expect("échec du démarrage du sidecar");
+            let spawned = handle.shell().sidecar("crm-server").and_then(|sidecar| {
+                sidecar
+                    .args(["--port", "0"])
+                    .env("CRM_PARENT_PID", std::process::id().to_string())
+                    .spawn()
+            });
+            let Ok((mut rx, child)) = spawned else {
+                // Binaire absent ou bloqué (antivirus) : même remède qu'un crash.
+                tauri::async_runtime::spawn(updates::repair_or_exit(handle));
+                return Ok(());
+            };
 
             // Mémorise l'enfant pour pouvoir le tuer à la sortie.
             app.state::<SidecarChild>().0.lock().unwrap().replace(child);
@@ -64,10 +77,14 @@ fn main() {
                             .initialization_script(&init)
                             .build()
                             .expect("échec de création de la fenêtre");
-                            break;
+                            return;
                         }
                     }
                 }
+                // Sidecar terminé sans handshake : aucune fenêtre ne s'ouvrira. On installe
+                // un éventuel correctif, sinon on quitte au lieu de laisser un process
+                // invisible (le sidecar a affiché l'erreur).
+                updates::repair_or_exit(handle).await;
             });
 
             Ok(())

@@ -23,17 +23,19 @@ export function Parametrage() {
   const isEmailingEnabled = features.data?.emailing_enabled ?? true;
 
   return (
-    <div className="mx-auto max-w-5xl p-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Paramétrage</h1>
-        <p className="mt-1 text-sm text-muted">
-          {
-            "Gérér les fonctionnalités optionnelles, modèles de documents, emails, imprimantes et catalogue d'actes."
-          }
-        </p>
-      </header>
+    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Paramétrage du Cabinet</h1>
+          <p className="mt-1 text-sm text-muted">
+            {
+              "Configuration des fonctionnalités optionnelles, modèles de documents, emails, imprimantes et catalogue d'actes."
+            }
+          </p>
+        </div>
+      </div>
 
-      <Tabs defaultValue="modeles">
+      <Tabs defaultValue="modeles" className="flex flex-col gap-4">
         <TabsList>
           <TabsTrigger value="modeles">
             <FileText className="size-4" /> Modèles
@@ -62,29 +64,29 @@ export function Parametrage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="modeles">
+        <TabsContent value="modeles" className="mt-0">
           <ModelesTab />
         </TabsContent>
         {isEmailingEnabled && (
-          <TabsContent value="emails">
+          <TabsContent value="emails" className="mt-0">
             <EmailsTab />
           </TabsContent>
         )}
-        <TabsContent value="imprimante">
+        <TabsContent value="imprimante" className="mt-0">
           <ImprimanteTab />
         </TabsContent>
         {isWhatsAppEnabled && (
-          <TabsContent value="whatsapp">
+          <TabsContent value="whatsapp" className="mt-0">
             <WhatsAppTab />
           </TabsContent>
         )}
-        <TabsContent value="actes">
+        <TabsContent value="actes" className="mt-0">
           <ActesTab />
         </TabsContent>
-        <TabsContent value="rappels">
+        <TabsContent value="rappels" className="mt-0">
           <RappelsTab />
         </TabsContent>
-        <TabsContent value="features">
+        <TabsContent value="features" className="mt-0">
           <FonctionnalitesTab />
         </TabsContent>
       </Tabs>

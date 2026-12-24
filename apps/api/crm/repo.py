@@ -13,6 +13,73 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, Optional
 
+from sqlalchemy.engine import Engine
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, create_engine, select
+from crm.models import (
+    Patient as MPatient,
+    Document as MDocument,
+    Paiement as MPaiement,
+    PaiementReglement as MPaiementReglement,
+    Prestataire as MPrestataire,
+    Facture as MFacture,
+    Depense as MDepense,
+    DepenseReglement as MDepenseReglement,
+    Category as MCategory,
+    TemplateMeta as MTemplateMeta,
+    TemplateField as MTemplateField,
+    MailTemplate as MMailTemplate,
+    Job as MJob,
+    JobItem as MJobItem,
+    AuditLog as MAuditLog,
+    Meta as MMeta,
+    Acte as MActe,
+    PlanTraitement as MPlanTraitement,
+    Prestation as MPrestation,
+    PrestationReglement as MPrestationReglement,
+    PatientPhone as MPatientPhone,
+    Rappel as MRappel,
+    ProstheticOrder as MProstheticOrder,
+)
+from crm.workflow import (
+    get_allowed_next_statuses,
+    is_valid_transition,
+    normalize_status,
+)
+
+
+def _get_session(conn: Any) -> Session:
+    if isinstance(conn, Session):
+        return conn
+    sess = getattr(conn, "_sqlmodel_session", None)
+    if sess is not None:
+        return sess
+    engine = getattr(conn, "_sqlmodel_engine", None)
+    if engine is None:
+        engine = create_engine(
+            "sqlite://",
+            creator=lambda: conn,
+            poolclass=StaticPool,
+            # Connexion partagee : sans cela, le nettoyage d'une session abandonnee par le
+            # ramasse-miettes ferait un ROLLBACK de l'ecriture en cours.
+            pool_reset_on_return=None,
+            connect_args={"check_same_thread": False},
+        )
+        try:
+            setattr(conn, "_sqlmodel_engine", engine)
+        except Exception:
+            pass
+    sess = Session(engine, expire_on_commit=False)
+    try:
+        setattr(conn, "_sqlmodel_session", sess)
+    except Exception:
+        pass
+    return sess
+
+
+
+
+
 
 # --- Utilitaires --------------------------------------------------------------
 
@@ -42,13 +109,16 @@ def get_setting(conn: sqlite3.Connection, key: str) -> Optional[str]:
 
 
 def set_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
-    """Enregistre (ou met a jour) un reglage global."""
     conn.execute(
         "INSERT INTO meta(key, value) VALUES (?, ?) "
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         (key, value),
     )
     conn.commit()
+
+
+def is_commandes_empreintes_enabled(conn: sqlite3.Connection) -> bool:
+    return get_setting(conn, "commandes_empreintes_enabled") == "true"
 
 
 # --- Dataclasses --------------------------------------------------------------
@@ -241,26 +311,26 @@ def save_patient_phones(
     conn.commit()
 
 
-def create_patient(conn: sqlite3.Connection, p: Patient) -> Patient:
+def create_patient(conn: Any, p: Patient) -> Patient:
     p.telephone = _resolve_primary_telephone(p.telephones)
-    cur = conn.execute(
-        """INSERT INTO patients
-           (nom, prenom, slug_nom, slug_prenom, date_naissance, email, telephone, adresse, notes)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (
-            p.nom.strip(),
-            p.prenom.strip(),
-            slugify(p.nom),
-            slugify(p.prenom),
-            p.date_naissance,
-            p.email,
-            p.telephone,
-            p.adresse,
-            p.notes,
-        ),
+    session = _get_session(conn)
+    mp = MPatient(
+        nom=p.nom.strip(),
+        prenom=p.prenom.strip(),
+        slug_nom=slugify(p.nom),
+        slug_prenom=slugify(p.prenom),
+        date_naissance=p.date_naissance,
+        email=p.email,
+        telephone=p.telephone,
+        adresse=p.adresse,
+        notes=p.notes,
     )
-    conn.commit()
-    p.id = cur.lastrowid
+    session.add(mp)
+    session.commit()
+    session.refresh(mp)
+    if hasattr(conn, "commit"):
+        conn.commit()
+    p.id = mp.id
     save_patient_phones(conn, p.id, p.telephones)
     p.telephones = list_patient_phones(conn, p.id)
     return p
@@ -279,7 +349,7 @@ _PATIENT_AUDIT_FIELDS = (
 )
 
 
-def diff_patient(conn: sqlite3.Connection, p: Patient) -> dict[str, list]:
+def diff_patient(conn: Any, p: Patient) -> dict[str, list]:
     """Champs reellement modifies entre la fiche en base et `p` (valeurs entrantes).
 
     Renvoie {libelle: [avant, apres]} ; un champ inchange est exclu. `nom`/`prenom`
@@ -300,52 +370,57 @@ def diff_patient(conn: sqlite3.Connection, p: Patient) -> dict[str, list]:
     return changed
 
 
-def update_patient(conn: sqlite3.Connection, p: Patient) -> dict[str, list]:
+def update_patient(conn: Any, p: Patient) -> dict[str, list]:
     """Met a jour une fiche patient et renvoie le diff des champs modifies
     ({libelle: [avant, apres]}, calcule AVANT l'UPDATE) pour le journal d'audit.
     Retro-compatible : un appelant qui ignore la valeur de retour fonctionne."""
     p.telephone = _resolve_primary_telephone(p.telephones)
     changed = diff_patient(conn, p)
-    conn.execute(
-        """UPDATE patients SET
-             nom = ?, prenom = ?, slug_nom = ?, slug_prenom = ?,
-             date_naissance = ?, email = ?, telephone = ?, adresse = ?, notes = ?,
-             updated_at = ?
-           WHERE id = ?""",
-        (
-            p.nom.strip(),
-            p.prenom.strip(),
-            slugify(p.nom),
-            slugify(p.prenom),
-            p.date_naissance,
-            p.email,
-            p.telephone,
-            p.adresse,
-            p.notes,
-            _now(),
-            p.id,
-        ),
-    )
-    conn.commit()
+    session = _get_session(conn)
+    mp = session.get(MPatient, p.id)
+    if mp:
+        mp.nom = p.nom.strip()
+        mp.prenom = p.prenom.strip()
+        mp.slug_nom = slugify(p.nom)
+        mp.slug_prenom = slugify(p.prenom)
+        mp.date_naissance = p.date_naissance
+        mp.email = p.email
+        mp.telephone = p.telephone
+        mp.adresse = p.adresse
+        mp.notes = p.notes
+        mp.updated_at = _now()
+        session.add(mp)
+        session.commit()
     save_patient_phones(conn, p.id, p.telephones)
     p.telephones = list_patient_phones(conn, p.id)
     return changed
 
 
-def get_patient(conn: sqlite3.Connection, patient_id: int) -> Optional[Patient]:
-    row = conn.execute("SELECT * FROM patients WHERE id = ?", (patient_id,)).fetchone()
-    if not row:
+def get_patient(conn: Any, patient_id: int) -> Optional[Patient]:
+    session = _get_session(conn)
+    mp = session.get(MPatient, patient_id)
+    if not mp:
         return None
-    p = _row_to_patient(row)
+    p = Patient(
+        id=mp.id,
+        nom=mp.nom,
+        prenom=mp.prenom,
+        date_naissance=mp.date_naissance,
+        email=mp.email,
+        telephone=mp.telephone,
+        adresse=mp.adresse,
+        notes=mp.notes,
+    )
     p.telephones = list_patient_phones(conn, patient_id)
     return p
+
 
 
 def _patient_filter_clause(search: str, filtre: str) -> tuple[str, list[Any]]:
     """Construit la clause WHERE (et ses parametres) pour la liste des patients.
 
-    `filtre` : "tous" | "email" (avec email) | "impayes" (au moins un paiement
-    en attente). `search` cherche dans nom/prenom, insensible aux accents.
+    `filtre` : "tous" | "email" (avec email) | "impayes" (reste a payer
+    sur une note ou un acte). `search` cherche dans nom/prenom, insensible aux accents.
     """
     clauses: list[str] = []
     params: list[Any] = []
@@ -359,10 +434,9 @@ def _patient_filter_clause(search: str, filtre: str) -> tuple[str, list[Any]]:
     if filtre == "email":
         clauses.append("email IS NOT NULL AND TRIM(email) <> ''")
     elif filtre == "impayes":
-        clauses.append(
-            "id IN (SELECT patient_id FROM paiements "
-            "WHERE statut IN ('en_attente', 'regle_partiellement'))"
-        )
+        union, union_params = _creances_union("", "", "")
+        clauses.append(f"id IN (SELECT p_id FROM ({union}))")
+        params += union_params
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     return where, params
 
@@ -479,82 +553,68 @@ def _row_to_document(row: sqlite3.Row) -> Document:
     )
 
 
-def create_document(conn: sqlite3.Connection, d: Document) -> Document:
-    cur = conn.execute(
-        """INSERT INTO documents
-           (patient_id, type, template, acte, montant, acte_date, file_path,
-            output_format, statut, date_generation, date_envoi, email,
-            mailjet_message_id, mailjet_status, date_refresh_status, message_erreur,
-            variables, categorie, whatsapp_message_id, whatsapp_status,
-            whatsapp_date_envoi, whatsapp_date_refresh)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-        (
-            d.patient_id,
-            d.type,
-            d.template,
-            d.acte,
-            d.montant,
-            d.acte_date,
-            d.file_path,
-            d.output_format,
-            d.statut,
-            d.date_generation,
-            d.date_envoi,
-            d.email,
-            d.mailjet_message_id,
-            d.mailjet_status,
-            d.date_refresh_status,
-            d.message_erreur,
-            d.variables,
-            d.categorie,
-            d.whatsapp_message_id,
-            d.whatsapp_status,
-            d.whatsapp_date_envoi,
-            d.whatsapp_date_refresh,
-        ),
+def create_document(conn: Any, d: Document) -> Document:
+    session = _get_session(conn)
+    md = MDocument(
+        patient_id=d.patient_id,
+        type=d.type,
+        template=d.template,
+        acte=d.acte,
+        montant=d.montant,
+        acte_date=d.acte_date,
+        file_path=d.file_path,
+        output_format=d.output_format or "jpg",
+        statut=d.statut or "genere",
+        date_generation=d.date_generation,
+        date_envoi=d.date_envoi,
+        email=d.email,
+        mailjet_message_id=d.mailjet_message_id,
+        mailjet_status=d.mailjet_status,
+        date_refresh_status=d.date_refresh_status,
+        message_erreur=d.message_erreur,
+        variables=d.variables,
+        categorie=d.categorie,
+        whatsapp_message_id=d.whatsapp_message_id,
+        whatsapp_status=d.whatsapp_status,
+        whatsapp_date_envoi=d.whatsapp_date_envoi,
+        whatsapp_date_refresh=d.whatsapp_date_refresh,
     )
-    conn.commit()
-    d.id = cur.lastrowid
+    session.add(md)
+    session.commit()
+    session.refresh(md)
+    d.id = md.id
     return d
 
 
-def update_document(conn: sqlite3.Connection, d: Document) -> None:
-    conn.execute(
-        """UPDATE documents SET
-             type=?, template=?, acte=?, montant=?, acte_date=?, file_path=?,
-             output_format=?, statut=?, date_generation=?, date_envoi=?, email=?,
-             mailjet_message_id=?, mailjet_status=?, date_refresh_status=?, message_erreur=?,
-             variables=?, mailjet_opened_at=?, mailjet_clicked_at=?, categorie=?,
-             whatsapp_message_id=?, whatsapp_status=?, whatsapp_date_envoi=?, whatsapp_date_refresh=?
-           WHERE id=?""",
-        (
-            d.type,
-            d.template,
-            d.acte,
-            d.montant,
-            d.acte_date,
-            d.file_path,
-            d.output_format,
-            d.statut,
-            d.date_generation,
-            d.date_envoi,
-            d.email,
-            d.mailjet_message_id,
-            d.mailjet_status,
-            d.date_refresh_status,
-            d.message_erreur,
-            d.variables,
-            d.mailjet_opened_at,
-            d.mailjet_clicked_at,
-            d.categorie,
-            d.whatsapp_message_id,
-            d.whatsapp_status,
-            d.whatsapp_date_envoi,
-            d.whatsapp_date_refresh,
-            d.id,
-        ),
-    )
-    conn.commit()
+def update_document(conn: Any, d: Document) -> None:
+    session = _get_session(conn)
+    md = session.get(MDocument, d.id)
+    if md:
+        md.type = d.type
+        md.template = d.template
+        md.acte = d.acte
+        md.montant = d.montant
+        md.acte_date = d.acte_date
+        md.file_path = d.file_path
+        md.output_format = d.output_format
+        md.statut = d.statut
+        md.date_generation = d.date_generation
+        md.date_envoi = d.date_envoi
+        md.email = d.email
+        md.mailjet_message_id = d.mailjet_message_id
+        md.mailjet_status = d.mailjet_status
+        md.date_refresh_status = d.date_refresh_status
+        md.message_erreur = d.message_erreur
+        md.variables = d.variables
+        md.mailjet_opened_at = d.mailjet_opened_at
+        md.mailjet_clicked_at = d.mailjet_clicked_at
+        md.categorie = d.categorie
+        md.whatsapp_message_id = d.whatsapp_message_id
+        md.whatsapp_status = d.whatsapp_status
+        md.whatsapp_date_envoi = d.whatsapp_date_envoi
+        md.whatsapp_date_refresh = d.whatsapp_date_refresh
+        session.add(md)
+        session.commit()
 
 
 def list_documents(
@@ -601,16 +661,47 @@ def get_document_by_file_path(
     return _row_to_document(row) if row else None
 
 
-def get_document(conn: sqlite3.Connection, document_id: int) -> Optional[Document]:
-    row = conn.execute(
-        "SELECT * FROM documents WHERE id = ?", (document_id,)
-    ).fetchone()
-    return _row_to_document(row) if row else None
+def get_document(conn: Any, document_id: int) -> Optional[Document]:
+    session = _get_session(conn)
+    md = session.get(MDocument, document_id)
+    if not md:
+        return None
+    return Document(
+        id=md.id,
+        patient_id=md.patient_id,
+        type=md.type,
+        template=md.template,
+        acte=md.acte,
+        montant=md.montant,
+        acte_date=md.acte_date,
+        file_path=md.file_path,
+        output_format=md.output_format,
+        statut=md.statut,
+        date_generation=md.date_generation,
+        date_envoi=md.date_envoi,
+        email=md.email,
+        mailjet_message_id=md.mailjet_message_id,
+        mailjet_status=md.mailjet_status,
+        date_refresh_status=md.date_refresh_status,
+        message_erreur=md.message_erreur,
+        variables=md.variables,
+        mailjet_opened_at=md.mailjet_opened_at,
+        mailjet_clicked_at=md.mailjet_clicked_at,
+        categorie=md.categorie,
+        whatsapp_message_id=md.whatsapp_message_id,
+        whatsapp_status=md.whatsapp_status,
+        whatsapp_date_envoi=md.whatsapp_date_envoi,
+        whatsapp_date_refresh=md.whatsapp_date_refresh,
+    )
 
 
-def delete_document(conn: sqlite3.Connection, document_id: int) -> None:
-    conn.execute("DELETE FROM documents WHERE id = ?", (document_id,))
-    conn.commit()
+def delete_document(conn: Any, document_id: int) -> None:
+    session = _get_session(conn)
+    md = session.get(MDocument, document_id)
+    if md:
+        session.delete(md)
+        session.commit()
+
 
 
 # Statuts Mailjet « finaux » : inutile de continuer a interroger l'API ensuite.
@@ -943,11 +1034,23 @@ def _row_to_paiement(row: sqlite3.Row) -> Paiement:
     )
 
 
-def get_paiement(conn: sqlite3.Connection, paiement_id: int) -> Optional[Paiement]:
-    row = conn.execute(
-        "SELECT * FROM paiements WHERE id = ?", (paiement_id,)
-    ).fetchone()
-    return _row_to_paiement(row) if row else None
+def get_paiement(conn: Any, paiement_id: int) -> Optional[Paiement]:
+    session = _get_session(conn)
+    mp = session.get(MPaiement, paiement_id)
+    if not mp:
+        return None
+    return Paiement(
+        id=mp.id,
+        patient_id=mp.patient_id,
+        document_id=mp.document_id,
+        montant=mp.montant,
+        montant_regle=mp.montant_regle,
+        statut=mp.statut,
+        mode=mp.mode,
+        date_echeance=mp.date_echeance,
+        date_encaissement=mp.date_encaissement,
+        notes=mp.notes,
+    )
 
 
 def get_paiement_by_document(
@@ -965,37 +1068,33 @@ def get_paiement_by_document(
     return _row_to_paiement(row) if row else None
 
 
-def create_paiement(conn: sqlite3.Connection, p: Paiement) -> Paiement:
-    # Regle metier : un paiement porte toujours un montant strictement positif.
+def create_paiement(conn: Any, p: Paiement) -> Paiement:
     if p.montant is None or p.montant <= 0:
         raise ValueError(
             "Le montant d'un paiement doit être strictement supérieur à 0."
         )
-    # Une note creee deja encaissee porte un cumul regle egal au montant.
     montant_regle = float(p.montant_regle or 0)
     if p.statut == "encaisse" and montant_regle <= 0:
         montant_regle = float(p.montant or 0)
-    cur = conn.execute(
-        """INSERT INTO paiements
-           (patient_id, document_id, montant, montant_regle, statut, mode,
-            date_echeance, date_encaissement, notes)
-           VALUES (?,?,?,?,?,?,?,?,?)""",
-        (
-            p.patient_id,
-            p.document_id,
-            p.montant,
-            montant_regle,
-            p.statut,
-            p.mode,
-            p.date_echeance,
-            p.date_encaissement,
-            p.notes,
-        ),
+    session = _get_session(conn)
+    mp = MPaiement(
+        patient_id=p.patient_id,
+        document_id=p.document_id,
+        montant=p.montant,
+        montant_regle=montant_regle,
+        statut=p.statut,
+        mode=p.mode,
+        date_echeance=p.date_echeance,
+        date_encaissement=p.date_encaissement,
+        notes=p.notes,
     )
-    conn.commit()
-    p.id = cur.lastrowid
+    session.add(mp)
+    session.commit()
+    session.refresh(mp)
+    p.id = mp.id
     p.montant_regle = montant_regle
     return p
+
 
 
 def add_paiement_reglement(
@@ -2026,22 +2125,38 @@ def list_audit_patient(
 class Prestataire:
     id: Optional[int]
     nom: str
+    contact_firstname: Optional[str] = ""
+    contact_lastname: Optional[str] = ""
     prenom: str = ""
+    type: Optional[str] = None
     email: Optional[str] = None
     telephone: Optional[str] = None
     adresse: Optional[str] = None
     notes: Optional[str] = None
 
     @property
+    def company_name(self) -> str:
+        return self.nom
+
+    @property
+    def contact_name(self) -> str:
+        c = f"{self.contact_firstname or ''} {self.contact_lastname or ''}".strip()
+        return c or self.prenom or ""
+
+    @property
     def display(self) -> str:
-        return f"{self.nom.upper()} {self.prenom}".strip()
+        return f"{self.nom.upper()} {self.contact_name}".strip()
 
 
 def _row_to_prestataire(row: sqlite3.Row) -> Prestataire:
+    keys = row.keys()
     return Prestataire(
         id=row["id"],
         nom=row["nom"],
+        contact_firstname=row["contact_firstname"] if "contact_firstname" in keys else "",
+        contact_lastname=row["contact_lastname"] if "contact_lastname" in keys else "",
         prenom=row["prenom"],
+        type=row["type"] if "type" in keys else None,
         email=row["email"],
         telephone=row["telephone"],
         adresse=row["adresse"],
@@ -2049,77 +2164,112 @@ def _row_to_prestataire(row: sqlite3.Row) -> Prestataire:
     )
 
 
-def create_prestataire(conn: sqlite3.Connection, p: Prestataire) -> Prestataire:
-    cur = conn.execute(
-        """INSERT INTO prestataires
-           (nom, prenom, slug_nom, slug_prenom, email, telephone, adresse, notes)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-        (
-            p.nom.strip(),
-            (p.prenom or "").strip(),
-            slugify(p.nom),
-            slugify(p.prenom or ""),
-            p.email,
-            p.telephone,
-            p.adresse,
-            p.notes,
-        ),
+def create_prestataire(conn: Any, p: Prestataire) -> Prestataire:
+    contact_fn = (p.contact_firstname or "").strip()
+    contact_ln = (p.contact_lastname or "").strip()
+    effective_prenom = (p.prenom or "").strip() or f"{contact_fn} {contact_ln}".strip()
+    session = _get_session(conn)
+    mp = MPrestataire(
+        nom=p.nom.strip(),
+        prenom=effective_prenom,
+        contact_firstname=contact_fn,
+        contact_lastname=contact_ln,
+        type=p.type if p.type else None,
+        slug_nom=slugify(p.nom),
+        slug_prenom=slugify(effective_prenom),
+        email=p.email,
+        telephone=p.telephone,
+        adresse=p.adresse,
+        notes=p.notes,
     )
-    conn.commit()
-    p.id = cur.lastrowid
+    session.add(mp)
+    session.commit()
+    session.refresh(mp)
+    if hasattr(conn, "commit"):
+        conn.commit()
+    p.id = mp.id
     return p
 
 
-def update_prestataire(conn: sqlite3.Connection, p: Prestataire) -> None:
-    conn.execute(
-        """UPDATE prestataires SET
-             nom = ?, prenom = ?, slug_nom = ?, slug_prenom = ?,
-             email = ?, telephone = ?, adresse = ?, notes = ?, updated_at = ?
-           WHERE id = ?""",
-        (
-            p.nom.strip(),
-            (p.prenom or "").strip(),
-            slugify(p.nom),
-            slugify(p.prenom or ""),
-            p.email,
-            p.telephone,
-            p.adresse,
-            p.notes,
-            _now(),
-            p.id,
-        ),
-    )
-    conn.commit()
+def update_prestataire(conn: Any, p: Prestataire) -> None:
+    contact_fn = (p.contact_firstname or "").strip()
+    contact_ln = (p.contact_lastname or "").strip()
+    effective_prenom = (p.prenom or "").strip() or f"{contact_fn} {contact_ln}".strip()
+    session = _get_session(conn)
+    mp = session.get(MPrestataire, p.id)
+    if mp:
+        mp.nom = p.nom.strip()
+        mp.prenom = effective_prenom
+        mp.contact_firstname = contact_fn
+        mp.contact_lastname = contact_ln
+        mp.type = p.type if p.type else None
+        mp.slug_nom = slugify(p.nom)
+        mp.slug_prenom = slugify(effective_prenom)
+        mp.email = p.email
+        mp.telephone = p.telephone
+        mp.adresse = p.adresse
+        mp.notes = p.notes
+        mp.updated_at = _now()
+        session.add(mp)
+        session.commit()
 
 
 def get_prestataire(
-    conn: sqlite3.Connection, prestataire_id: int
+    conn: Any, prestataire_id: int
 ) -> Optional[Prestataire]:
-    row = conn.execute(
-        "SELECT * FROM prestataires WHERE id = ?", (prestataire_id,)
-    ).fetchone()
-    return _row_to_prestataire(row) if row else None
-
-
-def _prestataire_filter_clause(search: str) -> tuple[str, list[Any]]:
-    """Clause WHERE (recherche nom/prenom insensible aux accents) pour les prestataires."""
-    if not search.strip():
-        return "", []
-    needle = f"%{slugify(search)}%"
-    where = (
-        " WHERE ((slug_nom || '_' || slug_prenom) LIKE ? "
-        "OR (slug_prenom || '_' || slug_nom) LIKE ?)"
+    session = _get_session(conn)
+    mp = session.get(MPrestataire, prestataire_id)
+    if not mp:
+        return None
+    return Prestataire(
+        id=mp.id,
+        nom=mp.nom,
+        contact_firstname=mp.contact_firstname or "",
+        contact_lastname=mp.contact_lastname or "",
+        prenom=mp.prenom,
+        type=mp.type,
+        email=mp.email,
+        telephone=mp.telephone,
+        adresse=mp.adresse,
+        notes=mp.notes,
     )
-    return where, [needle, needle]
+
+
+
+def _prestataire_filter_clause(search: str, type: Optional[str] = None) -> tuple[str, list[Any]]:
+    conditions: list[str] = []
+    params: list[Any] = []
+    if search.strip():
+        needle = f"%{slugify(search)}%"
+        conditions.append(
+            "((slug_nom || '_' || slug_prenom) LIKE ? OR (slug_prenom || '_' || slug_nom) LIKE ?)"
+        )
+        params.extend([needle, needle])
+    if type == "unspecified":
+        conditions.append("(type IS NULL OR type = '')")
+    elif type == "prothesiste":
+        conditions.append("(type = 'prothesiste' OR type LIKE 'labo_%')")
+    elif type == "fournisseur":
+        conditions.append("(type = 'fournisseur' OR type LIKE 'fournisseur_%')")
+    elif type == "maintenance":
+        conditions.append("(type = 'maintenance' OR type LIKE 'maintenance_%')")
+    elif type:
+        conditions.append("type = ?")
+        params.append(type)
+
+    if not conditions:
+        return "", []
+    return " WHERE " + " AND ".join(conditions), params
 
 
 def list_prestataires(
     conn: sqlite3.Connection,
     search: str = "",
+    type: Optional[str] = None,
     limit: int | None = None,
     offset: int = 0,
 ) -> list[Prestataire]:
-    where, params = _prestataire_filter_clause(search)
+    where, params = _prestataire_filter_clause(search, type)
     sql = f"SELECT * FROM prestataires{where} ORDER BY slug_nom, slug_prenom"
     if limit is not None:
         sql += " LIMIT ? OFFSET ?"
@@ -2128,8 +2278,8 @@ def list_prestataires(
     return [_row_to_prestataire(r) for r in rows]
 
 
-def count_prestataires(conn: sqlite3.Connection, search: str = "") -> int:
-    where, params = _prestataire_filter_clause(search)
+def count_prestataires(conn: sqlite3.Connection, search: str = "", type: Optional[str] = None) -> int:
+    where, params = _prestataire_filter_clause(search, type)
     row = conn.execute(
         f"SELECT COUNT(*) AS n FROM prestataires{where}", params
     ).fetchone()
@@ -2275,13 +2425,62 @@ class Depense:
     libelle: Optional[str] = None
     notes: Optional[str] = None
     created_at: Optional[str] = None
+    prosthetic_order_id: Optional[int] = None
+    prosthetic_order_patient_id: Optional[int] = None
+    prosthetic_order_reference: Optional[str] = None
+    prosthetic_order_patient_nom: Optional[str] = None
+    prosthetic_order_patient_prenom: Optional[str] = None
+    prosthetic_order_nature_travail: Optional[str] = None
+    prosthetic_order_dents: Optional[str] = None
+    prosthetic_order_statut: Optional[str] = None
 
     @property
     def reste(self) -> float:
         return max(0.0, (self.montant or 0) - (self.montant_regle or 0))
 
+    @property
+    def commande_id(self) -> Optional[int]:
+        return self.prosthetic_order_id
+
+    @property
+    def commande_reference(self) -> Optional[str]:
+        return self.prosthetic_order_reference
+
+    @property
+    def commande_patient_id(self) -> Optional[int]:
+        return self.prosthetic_order_patient_id
+
+    @property
+    def commande_patient_nom(self) -> Optional[str]:
+        return self.prosthetic_order_patient_nom
+
+    @property
+    def commande_patient_prenom(self) -> Optional[str]:
+        return self.prosthetic_order_patient_prenom
+
+    @property
+    def commande_nature_travail(self) -> Optional[str]:
+        return self.prosthetic_order_nature_travail
+
+    @property
+    def commande_dents(self) -> Optional[str]:
+        return self.prosthetic_order_dents
+
+    @property
+    def commande_statut(self) -> Optional[str]:
+        return self.prosthetic_order_statut
+
 
 def _row_to_depense(row: sqlite3.Row) -> Depense:
+    keys = row.keys()
+    p_id = row["prosthetic_order_id"] if "prosthetic_order_id" in keys else (row["commande_id"] if "commande_id" in keys else None)
+    p_ref = row["prosthetic_order_reference"] if "prosthetic_order_reference" in keys else (row["commande_reference"] if "commande_reference" in keys else None)
+    p_pat_id = row["prosthetic_order_patient_id"] if "prosthetic_order_patient_id" in keys else (row["commande_patient_id"] if "commande_patient_id" in keys else None)
+    p_pat_nom = row["prosthetic_order_patient_nom"] if "prosthetic_order_patient_nom" in keys else (row["commande_patient_nom"] if "commande_patient_nom" in keys else None)
+    p_pat_prenom = row["prosthetic_order_patient_prenom"] if "prosthetic_order_patient_prenom" in keys else (row["commande_patient_prenom"] if "commande_patient_prenom" in keys else None)
+    p_nature = row["prosthetic_order_nature_travail"] if "prosthetic_order_nature_travail" in keys else (row["commande_nature_travail"] if "commande_nature_travail" in keys else None)
+    p_dents = row["prosthetic_order_dents"] if "prosthetic_order_dents" in keys else (row["commande_dents"] if "commande_dents" in keys else None)
+    p_statut = row["prosthetic_order_statut"] if "prosthetic_order_statut" in keys else (row["commande_statut"] if "commande_statut" in keys else None)
     return Depense(
         id=row["id"],
         prestataire_id=row["prestataire_id"],
@@ -2295,7 +2494,15 @@ def _row_to_depense(row: sqlite3.Row) -> Depense:
         date_paiement=row["date_paiement"],
         libelle=row["libelle"],
         notes=row["notes"],
-        created_at=row["created_at"],
+        created_at=row["created_at"] if "created_at" in keys else None,
+        prosthetic_order_id=p_id,
+        prosthetic_order_reference=p_ref,
+        prosthetic_order_patient_id=p_pat_id,
+        prosthetic_order_patient_nom=p_pat_nom,
+        prosthetic_order_patient_prenom=p_pat_prenom,
+        prosthetic_order_nature_travail=p_nature,
+        prosthetic_order_dents=p_dents,
+        prosthetic_order_statut=p_statut,
     )
 
 
@@ -2387,7 +2594,21 @@ def add_depense_reglement(
 
 
 def get_depense(conn: sqlite3.Connection, depense_id: int) -> Optional[Depense]:
-    row = conn.execute("SELECT * FROM depenses WHERE id = ?", (depense_id,)).fetchone()
+    sql = """
+        SELECT d.*,
+               c.id AS prosthetic_order_id,
+               c.reference AS prosthetic_order_reference,
+               c.nature_travail AS prosthetic_order_nature_travail,
+               c.dents AS prosthetic_order_dents,
+               c.statut AS prosthetic_order_statut,
+               p.nom AS prosthetic_order_patient_nom,
+               p.prenom AS prosthetic_order_patient_prenom
+        FROM depenses d
+        LEFT JOIN prosthetic_orders c ON c.depense_id = d.id
+        LEFT JOIN patients p ON p.id = c.patient_id
+        WHERE d.id = ?
+    """
+    row = conn.execute(sql, (depense_id,)).fetchone()
     return _row_to_depense(row) if row else None
 
 
@@ -2397,7 +2618,21 @@ def list_depenses(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[Depense]:
-    sql = "SELECT * FROM depenses WHERE prestataire_id = ? ORDER BY id DESC"
+    sql = """
+        SELECT d.*,
+               c.id AS prosthetic_order_id,
+               c.reference AS prosthetic_order_reference,
+               c.nature_travail AS prosthetic_order_nature_travail,
+               c.dents AS prosthetic_order_dents,
+               c.statut AS prosthetic_order_statut,
+               p.nom AS prosthetic_order_patient_nom,
+               p.prenom AS prosthetic_order_patient_prenom
+        FROM depenses d
+        LEFT JOIN prosthetic_orders c ON c.depense_id = d.id
+        LEFT JOIN patients p ON p.id = c.patient_id
+        WHERE d.prestataire_id = ?
+        ORDER BY d.id DESC
+    """
     params: list[Any] = [prestataire_id]
     if limit is not None:
         sql += " LIMIT ? OFFSET ?"
@@ -2471,9 +2706,15 @@ def list_depenses_filtered(
     """Liste paginee des depenses jointes a leur prestataire, filtree par statut/recherche."""
     where, params = _depense_filter_clause(search, statut, date_from, date_to)
     sql = (
-        "SELECT d.*, pr.id AS pr_id, pr.nom, pr.prenom, pr.email, pr.telephone, "
+        "SELECT d.*, "
+        "c.id AS prosthetic_order_id, c.reference AS prosthetic_order_reference, "
+        "c.nature_travail AS prosthetic_order_nature_travail, c.dents AS prosthetic_order_dents, "
+        "c.statut AS prosthetic_order_statut, p.nom AS prosthetic_order_patient_nom, p.prenom AS prosthetic_order_patient_prenom, "
+        "pr.id AS pr_id, pr.nom, pr.prenom, pr.email, pr.telephone, "
         "pr.adresse, pr.notes AS pr_notes "
-        "FROM depenses d JOIN prestataires pr ON pr.id = d.prestataire_id"
+        "FROM depenses d JOIN prestataires pr ON pr.id = d.prestataire_id "
+        "LEFT JOIN prosthetic_orders c ON c.depense_id = d.id "
+        "LEFT JOIN patients p ON p.id = c.patient_id"
         f"{where} "
         "ORDER BY d.date_echeance IS NULL, d.date_echeance, d.id DESC"
     )
@@ -3232,6 +3473,15 @@ def total_creances(
     return float(row["total"] or 0)
 
 
+def unpaid_by_patient(conn: sqlite3.Connection) -> dict[int, float]:
+    """Reste a payer (notes + actes) par patient ; les patients a jour sont absents."""
+    union, params = _creances_union("", "", "")
+    rows = conn.execute(
+        f"SELECT p_id, SUM(reste) AS unpaid FROM ({union}) GROUP BY p_id", params
+    ).fetchall()
+    return {r["p_id"]: float(r["unpaid"]) for r in rows}
+
+
 def total_encaisse(
     conn: sqlite3.Connection,
     date_from: str = "",
@@ -3523,32 +3773,49 @@ def _row_to_rappel(row: sqlite3.Row) -> Rappel:
     )
 
 
-def create_rappel(conn: sqlite3.Connection, r: Rappel) -> Rappel:
+def create_rappel(conn: Any, r: Rappel) -> Rappel:
     """Insère un nouveau rappel. Renvoie l'objet avec `id` renseigné."""
-    cur = conn.execute(
-        """INSERT INTO rappels
-           (type, patient_id, document_id, titre, message, echeance, etat, lu, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'planifie', 0, ?)""",
-        (
-            r.type,
-            r.patient_id,
-            r.document_id,
-            r.titre.strip(),
-            r.message,
-            r.echeance,
-            _now(),
-        ),
+    session = _get_session(conn)
+    mr = MRappel(
+        type=r.type,
+        patient_id=r.patient_id,
+        document_id=r.document_id,
+        titre=r.titre.strip(),
+        message=r.message,
+        echeance=r.echeance,
+        etat="planifie",
+        lu=0,
+        created_at=_now(),
     )
-    conn.commit()
-    r.id = cur.lastrowid
+    session.add(mr)
+    session.commit()
+    session.refresh(mr)
+    r.id = mr.id
     r.etat = "planifie"
     r.lu = False
     return r
 
 
-def get_rappel(conn: sqlite3.Connection, rappel_id: int) -> Optional[Rappel]:
-    row = conn.execute("SELECT * FROM rappels WHERE id = ?", (rappel_id,)).fetchone()
-    return _row_to_rappel(row) if row else None
+def get_rappel(conn: Any, rappel_id: int) -> Optional[Rappel]:
+    session = _get_session(conn)
+    mr = session.get(MRappel, rappel_id)
+    if not mr:
+        return None
+    return Rappel(
+        id=mr.id,
+        type=mr.type,
+        titre=mr.titre,
+        echeance=mr.echeance,
+        etat=mr.etat,
+        lu=bool(mr.lu),
+        patient_id=mr.patient_id,
+        document_id=mr.document_id,
+        message=mr.message,
+        created_at=mr.created_at,
+        notified_at=mr.notified_at,
+        sent_at=mr.sent_at,
+    )
+
 
 
 def list_rappels(
@@ -3775,7 +4042,6 @@ def annuler_rappel(conn: sqlite3.Connection, rappel_id: int) -> Optional[Rappel]
 def list_whatsapp_phones(
     conn: sqlite3.Connection, patient_id: int
 ) -> list[PatientPhone]:
-    """Numéros WhatsApp (is_whatsapp=1) d'un patient, triés par id."""
     rows = conn.execute(
         "SELECT * FROM patient_phones WHERE patient_id = ? AND is_whatsapp = 1 ORDER BY id ASC",
         (patient_id,),
@@ -3790,3 +4056,773 @@ def list_whatsapp_phones(
         )
         for r in rows
     ]
+
+
+@dataclass
+class ProstheticOrder:
+    id: Optional[int]
+    patient_id: int
+    prestataire_id: int
+    depense_id: Optional[int]
+    type_workflow: str
+    statut: str
+    date_empreinte: str
+    delai_jours: int
+    date_livraison_estimee: str
+    date_livraison_reelle: Optional[str]
+    date_pose: Optional[str]
+    motif_retouche: Optional[str]
+    date_renvoi_labo: Optional[str]
+    nature_travail: str
+    marque_implant: Optional[str]
+    materiau: Optional[str]
+    teinte: Optional[str]
+    dents: Optional[str]
+    prix_prestataire: float
+    lien_3shape: Optional[str]
+    notes: Optional[str]
+    reference: Optional[str] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+    patient_nom: Optional[str] = None
+    patient_prenom: Optional[str] = None
+    prestataire_nom: Optional[str] = None
+    prestation_ids: list[int] = field(default_factory=list)
+
+
+CommandeEmpreinte = ProstheticOrder
+
+
+def _row_to_prosthetic_order(row: sqlite3.Row) -> ProstheticOrder:
+    keys = row.keys()
+    cmd_id = row["id"]
+    ref = row["reference"] if "reference" in keys and row["reference"] else f"EMP-{cmd_id:04d}"
+    return ProstheticOrder(
+        id=cmd_id,
+        patient_id=row["patient_id"],
+        prestataire_id=row["prestataire_id"],
+        depense_id=row["depense_id"],
+        type_workflow=row["type_workflow"],
+        statut=row["statut"],
+        date_empreinte=row["date_empreinte"],
+        delai_jours=row["delai_jours"],
+        date_livraison_estimee=row["date_livraison_estimee"],
+        date_livraison_reelle=row["date_livraison_reelle"],
+        date_pose=row["date_pose"],
+        motif_retouche=row["motif_retouche"],
+        date_renvoi_labo=row["date_renvoi_labo"],
+        nature_travail=row["nature_travail"],
+        marque_implant=row["marque_implant"],
+        materiau=row["materiau"],
+        teinte=row["teinte"],
+        dents=row["dents"],
+        prix_prestataire=row["prix_prestataire"],
+        lien_3shape=row["lien_3shape"],
+        notes=row["notes"],
+        reference=ref,
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+        patient_nom=row["patient_nom"] if "patient_nom" in keys else None,
+        patient_prenom=row["patient_prenom"] if "patient_prenom" in keys else None,
+        prestataire_nom=row["prestataire_nom"] if "prestataire_nom" in keys else None,
+    )
+
+
+_row_to_commande_empreinte = _row_to_prosthetic_order
+
+
+def link_order_prestations(
+    conn: sqlite3.Connection, order_id: int, prestation_ids: list[int]
+) -> None:
+    conn.execute("DELETE FROM prosthetic_order_prestations WHERE order_id = ?", (order_id,))
+    for p_id in prestation_ids:
+        conn.execute(
+            "INSERT INTO prosthetic_order_prestations (order_id, prestation_id) VALUES (?, ?)",
+            (order_id, p_id),
+        )
+    conn.commit()
+
+
+def get_orders_for_prestation(
+    conn: sqlite3.Connection, prestation_id: int
+) -> list[dict[str, Any]]:
+    sql = """
+        SELECT po.id AS order_id, COALESCE(po.reference, 'EMP-' || printf('%04d', po.id)) AS order_reference, po.statut AS order_status, COALESCE(po.prix_prestataire, 0.0) AS prix_prestataire
+        FROM prosthetic_orders po
+        JOIN prosthetic_order_prestations pop ON pop.order_id = po.id
+        WHERE pop.prestation_id = ?
+        ORDER BY po.id DESC
+    """
+    rows = conn.execute(sql, (prestation_id,)).fetchall()
+    return [
+        {
+            "order_id": r["order_id"],
+            "order_reference": r["order_reference"],
+            "order_status": r["order_status"],
+            "prix_prestataire": float(r["prix_prestataire"] or 0.0),
+        }
+        for r in rows
+    ]
+
+
+def get_prestations_for_order(
+    conn: sqlite3.Connection, order_id: int
+) -> list[int]:
+    sql = "SELECT prestation_id FROM prosthetic_order_prestations WHERE order_id = ? ORDER BY id ASC"
+    rows = conn.execute(sql, (order_id,)).fetchall()
+    return [int(r["prestation_id"]) for r in rows]
+
+
+def get_prosthetic_order(
+    conn: sqlite3.Connection, commande_id: int
+) -> Optional[ProstheticOrder]:
+    sql = """
+        SELECT c.*, p.nom AS patient_nom, p.prenom AS patient_prenom, pr.nom AS prestataire_nom
+        FROM prosthetic_orders c
+        JOIN patients p ON p.id = c.patient_id
+        JOIN prestataires pr ON pr.id = c.prestataire_id
+        WHERE c.id = ?
+    """
+    row = conn.execute(sql, (commande_id,)).fetchone()
+    if not row:
+        return None
+    res = _row_to_prosthetic_order(row)
+    res.prestation_ids = get_prestations_for_order(conn, commande_id)
+    return res
+
+
+get_commande_empreinte = get_prosthetic_order
+
+
+def _prosthetic_orders_filter_clause(
+    patient_id: Optional[int] = None,
+    prestataire_id: Optional[int] = None,
+    statut: Optional[str] = None,
+    q: Optional[str] = None,
+    date_debut: Optional[str] = None,
+    date_fin: Optional[str] = None,
+) -> tuple[str, list[Any]]:
+    clauses: list[str] = []
+    params: list[Any] = []
+    if patient_id is not None:
+        clauses.append("c.patient_id = ?")
+        params.append(patient_id)
+    if prestataire_id is not None:
+        clauses.append("c.prestataire_id = ?")
+        params.append(prestataire_id)
+    if statut is not None and statut != "":
+        clauses.append("c.statut = ?")
+        params.append(statut)
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        clauses.append("(p.nom LIKE ? OR p.prenom LIKE ? OR c.nature_travail LIKE ? OR pr.nom LIKE ? OR c.reference LIKE ?)")
+        params.extend([term, term, term, term, term])
+    if date_debut:
+        clauses.append("c.date_empreinte >= ?")
+        params.append(date_debut)
+    if date_fin:
+        clauses.append("c.date_empreinte <= ?")
+        params.append(date_fin)
+
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    return where, params
+
+
+_commandes_empreintes_filter_clause = _prosthetic_orders_filter_clause
+
+
+def count_prosthetic_orders(
+    conn: sqlite3.Connection,
+    patient_id: Optional[int] = None,
+    prestataire_id: Optional[int] = None,
+    statut: Optional[str] = None,
+    q: Optional[str] = None,
+    date_debut: Optional[str] = None,
+    date_fin: Optional[str] = None,
+) -> int:
+    where, params = _prosthetic_orders_filter_clause(
+        patient_id=patient_id,
+        prestataire_id=prestataire_id,
+        statut=statut,
+        q=q,
+        date_debut=date_debut,
+        date_fin=date_fin,
+    )
+    sql = f"""
+        SELECT COUNT(*) AS n
+        FROM prosthetic_orders c
+        JOIN patients p ON p.id = c.patient_id
+        JOIN prestataires pr ON pr.id = c.prestataire_id
+        {where}
+    """
+    row = conn.execute(sql, params).fetchone()
+    return int(row["n"] or 0) if row else 0
+
+
+count_commandes_empreintes = count_prosthetic_orders
+
+
+def list_prosthetic_orders(
+    conn: sqlite3.Connection,
+    patient_id: Optional[int] = None,
+    prestataire_id: Optional[int] = None,
+    statut: Optional[str] = None,
+    q: Optional[str] = None,
+    date_debut: Optional[str] = None,
+    date_fin: Optional[str] = None,
+    limit: Optional[int] = None,
+    offset: int = 0,
+) -> list[ProstheticOrder]:
+    where, params = _prosthetic_orders_filter_clause(
+        patient_id=patient_id,
+        prestataire_id=prestataire_id,
+        statut=statut,
+        q=q,
+        date_debut=date_debut,
+        date_fin=date_fin,
+    )
+    sql = f"""
+        SELECT c.*, p.nom AS patient_nom, p.prenom AS patient_prenom, pr.nom AS prestataire_nom
+        FROM prosthetic_orders c
+        JOIN patients p ON p.id = c.patient_id
+        JOIN prestataires pr ON pr.id = c.prestataire_id
+        {where}
+        ORDER BY c.date_empreinte DESC, c.id DESC
+    """
+    if limit is not None:
+        sql += " LIMIT ? OFFSET ?"
+        params.extend([limit, offset])
+
+    rows = conn.execute(sql, params).fetchall()
+    items = []
+    for r in rows:
+        po = _row_to_prosthetic_order(r)
+        po.prestation_ids = get_prestations_for_order(conn, po.id)
+        items.append(po)
+    return items
+
+
+list_commandes_empreintes = list_prosthetic_orders
+
+
+def _calculer_date_estimee(date_empreinte_str: str, delai_jours: int) -> str:
+    try:
+        dt = datetime.strptime(date_empreinte_str, "%Y-%m-%d")
+        from datetime import timedelta
+        est = dt + timedelta(days=delai_jours)
+        return est.strftime("%Y-%m-%d")
+    except ValueError:
+        return date_empreinte_str
+
+
+def create_prosthetic_order(
+    conn: sqlite3.Connection,
+    patient_id: int,
+    prestataire_id: int,
+    nature_travail: str,
+    date_empreinte: str,
+    delai_jours: int = 7,
+    type_workflow: str = "simple",
+    marque_implant: Optional[str] = None,
+    materiau: Optional[str] = None,
+    teinte: Optional[str] = None,
+    dents: Optional[str] = None,
+    prix_prestataire: float = 0.0,
+    lien_3shape: Optional[str] = None,
+    notes: Optional[str] = None,
+    date_livraison_estimee: Optional[str] = None,
+    prestation_ids: Optional[list[int]] = None,
+) -> ProstheticOrder:
+    if not date_livraison_estimee:
+        date_livraison_estimee = _calculer_date_estimee(date_empreinte, delai_jours)
+
+    depense_id = None
+    if prix_prestataire and prix_prestataire > 0:
+        pat_row = conn.execute(
+            "SELECT nom, prenom FROM patients WHERE id = ?", (patient_id,)
+        ).fetchone()
+        pat_name = (
+            f"{pat_row['nom'].upper()} {pat_row['prenom']}" if pat_row else f"ID #{patient_id}"
+        )
+        motif = f"Prothèse / Empreinte - {nature_travail} (Patient: {pat_name})"
+        dep = create_depense(
+            conn,
+            prestataire_id=prestataire_id,
+            montant=prix_prestataire,
+            motif=motif,
+            date_echeance=date_livraison_estimee,
+        )
+        depense_id = dep.id
+
+    sql = """
+        INSERT INTO prosthetic_orders (
+            patient_id, prestataire_id, depense_id, type_workflow, statut,
+            date_empreinte, delai_jours, date_livraison_estimee, nature_travail,
+            marque_implant, materiau, teinte, dents, prix_prestataire,
+            lien_3shape, notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, 'ordered', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """
+    now_str = _now()
+    cur = conn.execute(
+        sql,
+        (
+            patient_id,
+            prestataire_id,
+            depense_id,
+            type_workflow,
+            date_empreinte,
+            delai_jours,
+            date_livraison_estimee,
+            nature_travail,
+            marque_implant,
+            materiau,
+            teinte,
+            dents,
+            prix_prestataire,
+            lien_3shape,
+            notes,
+            now_str,
+            now_str,
+        ),
+    )
+    cmd_id = cur.lastrowid
+    ref = f"EMP-{cmd_id:04d}"
+    conn.execute("UPDATE prosthetic_orders SET reference = ? WHERE id = ?", (ref, cmd_id))
+
+    if depense_id:
+        pat_row = conn.execute(
+            "SELECT nom, prenom FROM patients WHERE id = ?", (patient_id,)
+        ).fetchone()
+        pat_name = (
+            f"{pat_row['nom'].upper()} {pat_row['prenom']}" if pat_row else f"ID #{patient_id}"
+        )
+        motif = f"[{ref}] Prothèse / Empreinte - {nature_travail} (Patient: {pat_name})"
+        conn.execute("UPDATE depenses SET motif = ? WHERE id = ?", (motif, depense_id))
+
+    if prestation_ids:
+        link_order_prestations(conn, cmd_id, prestation_ids)
+
+    conn.commit()
+    res = get_prosthetic_order(conn, cmd_id)
+    if res is None:
+        raise RuntimeError("Failed to create prosthetic_order")
+    return res
+
+
+create_commande_empreinte = create_prosthetic_order
+
+
+def update_prosthetic_order(
+    conn: sqlite3.Connection,
+    commande_id: int,
+    patient_id: int,
+    prestataire_id: int,
+    nature_travail: str,
+    date_empreinte: str,
+    delai_jours: int = 7,
+    type_workflow: str = "simple",
+    statut: Optional[str] = None,
+    date_livraison_estimee: Optional[str] = None,
+    marque_implant: Optional[str] = None,
+    materiau: Optional[str] = None,
+    teinte: Optional[str] = None,
+    dents: Optional[str] = None,
+    prix_prestataire: float = 0.0,
+    lien_3shape: Optional[str] = None,
+    notes: Optional[str] = None,
+    prestation_ids: Optional[list[int]] = None,
+) -> ProstheticOrder:
+    existing = get_prosthetic_order(conn, commande_id)
+    if existing is None:
+        raise ValueError(f"Commande {commande_id} introuvable")
+
+    if not date_livraison_estimee:
+        date_livraison_estimee = _calculer_date_estimee(date_empreinte, delai_jours)
+
+    st = statut if statut is not None else existing.statut
+
+    depense_id = existing.depense_id
+    if prix_prestataire and prix_prestataire > 0:
+        pat_row = conn.execute(
+            "SELECT nom, prenom FROM patients WHERE id = ?", (patient_id,)
+        ).fetchone()
+        pat_name = (
+            f"{pat_row['nom'].upper()} {pat_row['prenom']}" if pat_row else f"ID #{patient_id}"
+        )
+        motif = f"Prothèse / Empreinte - {nature_travail} (Patient: {pat_name})"
+        if depense_id:
+            conn.execute(
+                "UPDATE depenses SET montant = ?, prestataire_id = ?, motif = ? WHERE id = ?",
+                (prix_prestataire, prestataire_id, motif, depense_id),
+            )
+        else:
+            dep = create_depense(
+                conn,
+                prestataire_id=prestataire_id,
+                montant=prix_prestataire,
+                motif=motif,
+                date_echeance=date_livraison_estimee,
+            )
+            depense_id = dep.id
+    elif depense_id:
+        conn.execute("UPDATE depenses SET montant = 0 WHERE id = ?", (depense_id,))
+
+    date_livraison_reelle = existing.date_livraison_reelle
+    if st in ("delivered", "livree") and not date_livraison_reelle:
+        date_livraison_reelle = datetime.now().strftime("%Y-%m-%d")
+
+    date_pose = existing.date_pose
+    if st in ("fitted", "posee") and not date_pose:
+        date_pose = datetime.now().strftime("%Y-%m-%d")
+
+    if prestation_ids is not None:
+        link_order_prestations(conn, commande_id, prestation_ids)
+
+    sql = """
+        UPDATE prosthetic_orders SET
+            patient_id = ?,
+            prestataire_id = ?,
+            depense_id = ?,
+            type_workflow = ?,
+            statut = ?,
+            date_empreinte = ?,
+            delai_jours = ?,
+            date_livraison_estimee = ?,
+            date_livraison_reelle = ?,
+            date_pose = ?,
+            nature_travail = ?,
+            marque_implant = ?,
+            materiau = ?,
+            teinte = ?,
+            dents = ?,
+            prix_prestataire = ?,
+            lien_3shape = ?,
+            notes = ?,
+            updated_at = ?
+        WHERE id = ?
+    """
+    now_str = _now()
+    conn.execute(
+        sql,
+        (
+            patient_id,
+            prestataire_id,
+            depense_id,
+            type_workflow,
+            st,
+            date_empreinte,
+            delai_jours,
+            date_livraison_estimee,
+            date_livraison_reelle,
+            date_pose,
+            nature_travail,
+            marque_implant,
+            materiau,
+            teinte,
+            dents,
+            prix_prestataire,
+            lien_3shape,
+            notes,
+            now_str,
+            commande_id,
+        ),
+    )
+    conn.commit()
+    res = get_prosthetic_order(conn, commande_id)
+    if res is None:
+        raise RuntimeError("Failed to update prosthetic_order")
+    return res
+
+
+update_commande_empreinte = update_prosthetic_order
+
+
+def update_prosthetic_order_status(
+    conn: sqlite3.Connection,
+    commande_id: int,
+    statut: str,
+    motif_retouche: Optional[str] = None,
+    delai_retouche_jours: Optional[int] = None,
+) -> ProstheticOrder:
+    existing = get_prosthetic_order(conn, commande_id)
+    if existing is None:
+        raise ValueError(f"Commande {commande_id} introuvable")
+
+    statut = normalize_status(statut)
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    date_livraison_reelle = existing.date_livraison_reelle
+    date_pose = existing.date_pose
+    date_renvoi_labo = existing.date_renvoi_labo
+    motif = existing.motif_retouche
+    date_livraison_estimee = existing.date_livraison_estimee
+
+    if statut == "delivered" and not date_livraison_reelle:
+        date_livraison_reelle = today_str
+    elif statut == "fitted" and not date_pose:
+        date_pose = today_str
+    elif statut == "in_retouch":
+        date_renvoi_labo = today_str
+        if motif_retouche:
+            motif = motif_retouche
+        if delai_retouche_jours and delai_retouche_jours > 0:
+            date_livraison_estimee = _calculer_date_estimee(today_str, delai_retouche_jours)
+
+    sql = """
+        UPDATE prosthetic_orders SET
+            statut = ?,
+            date_livraison_reelle = ?,
+            date_pose = ?,
+            date_renvoi_labo = ?,
+            motif_retouche = ?,
+            date_livraison_estimee = ?,
+            updated_at = ?
+        WHERE id = ?
+    """
+    conn.execute(
+        sql,
+        (
+            statut,
+            date_livraison_reelle,
+            date_pose,
+            date_renvoi_labo,
+            motif,
+            date_livraison_estimee,
+            _now(),
+            commande_id,
+        ),
+    )
+    conn.commit()
+    res = get_prosthetic_order(conn, commande_id)
+    if res is None:
+        raise RuntimeError("Failed to update status prosthetic_order")
+    return res
+
+
+update_commande_empreinte_statut = update_prosthetic_order_status
+
+
+def bulk_update_prosthetic_orders_status(
+    conn: sqlite3.Connection, ids: list[int], statut: str
+) -> int:
+    if not ids:
+        return 0
+
+    target = normalize_status(statut)
+    updated_count = 0
+
+    for order_id in ids:
+        existing = get_prosthetic_order(conn, order_id)
+        if existing is None:
+            continue
+
+        if target == "delivered":
+            allowed = get_allowed_next_statuses(existing.statut, existing.type_workflow)
+            delivery_targets = [s for s in allowed if s in ("armature_delivered", "biscuit_delivered", "delivered")]
+            if delivery_targets:
+                next_st = delivery_targets[0]
+                update_prosthetic_order_status(conn, order_id, next_st)
+                updated_count += 1
+            elif existing.statut in ("ordered", "in_retouch", "armature_fitted", "biscuit_fitted"):
+                update_prosthetic_order_status(conn, order_id, "delivered")
+                updated_count += 1
+        else:
+            update_prosthetic_order_status(conn, order_id, target)
+            updated_count += 1
+
+    return updated_count
+
+
+bulk_update_commandes_empreintes_statut = bulk_update_prosthetic_orders_status
+
+
+def delete_prosthetic_order(conn: sqlite3.Connection, commande_id: int) -> bool:
+    existing = get_prosthetic_order(conn, commande_id)
+    if existing is None:
+        return False
+    if existing.depense_id:
+        conn.execute("DELETE FROM depenses WHERE id = ?", (existing.depense_id,))
+    cur = conn.execute("DELETE FROM prosthetic_orders WHERE id = ?", (commande_id,))
+    conn.commit()
+    return cur.rowcount > 0
+
+
+delete_commande_empreinte = delete_prosthetic_order
+
+
+def get_prestataires_stats(
+    conn: sqlite3.Connection, score_cfg: Optional[Any] = None
+) -> list[dict[str, Any]]:
+    if score_cfg is None:
+        try:
+            from src.config import load_config
+            score_cfg = load_config().prestataire_score
+        except Exception:
+            from src.config import PrestataireScoreConfig
+            score_cfg = PrestataireScoreConfig()
+
+    sql = """
+        SELECT
+            pr.id AS prestataire_id,
+            pr.nom AS prestataire_nom,
+            COUNT(c.id) AS total_commandes,
+            SUM(CASE WHEN c.date_livraison_reelle IS NOT NULL AND c.date_livraison_reelle <= c.date_livraison_estimee THEN 1 ELSE 0 END) AS ponctuelles_count,
+            COUNT(c.date_livraison_reelle) AS livrees_count,
+            AVG(CASE WHEN c.date_livraison_reelle IS NOT NULL THEN (julianday(c.date_livraison_reelle) - julianday(c.date_empreinte)) ELSE NULL END) AS delai_moyen_reel,
+            SUM(CASE WHEN c.motif_retouche IS NOT NULL OR c.statut = 'in_retouch' THEN 1 ELSE 0 END) AS retouches_count,
+            SUM(c.prix_prestataire) AS total_engage
+        FROM prestataires pr
+        LEFT JOIN prosthetic_orders c ON c.prestataire_id = pr.id
+        WHERE (pr.type = 'prothesiste' OR pr.type LIKE 'labo_%')
+        GROUP BY pr.id, pr.nom
+        ORDER BY pr.nom ASC
+    """
+    rows = conn.execute(sql).fetchall()
+
+    sql_orders = """
+        SELECT
+            prestataire_id,
+            statut,
+            motif_retouche,
+            date_livraison_estimee,
+            date_livraison_reelle,
+            julianday(date_livraison_estimee) - julianday(date_livraison_reelle) AS delta_avance
+        FROM prosthetic_orders
+    """
+    orders_by_pres: dict[int, list[dict[str, Any]]] = {}
+    for o in conn.execute(sql_orders).fetchall():
+        pid = o["prestataire_id"]
+        if pid not in orders_by_pres:
+            orders_by_pres[pid] = []
+        orders_by_pres[pid].append(dict(o))
+
+    res = []
+    for r in rows:
+        pid = r["prestataire_id"]
+        total = r["total_commandes"] or 0
+        livrees = r["livrees_count"] or 0
+        ponctuelles = r["ponctuelles_count"] or 0
+        retouches = r["retouches_count"] or 0
+
+        taux_ponctualite = (ponctuelles / livrees * 100.0) if livrees > 0 else 100.0
+        delai_moyen = round(r["delai_moyen_reel"], 1) if r["delai_moyen_reel"] is not None else 0.0
+        taux_retouche = (retouches / total * 100.0) if total > 0 else 0.0
+        total_engage = r["total_engage"] or 0.0
+
+        p_orders = orders_by_pres.get(pid, [])
+        if not p_orders:
+            score_qualite = 100.0
+        else:
+            c_list: list[float] = []
+            q_list: list[float] = []
+            for ord_item in p_orders:
+                if ord_item["date_livraison_reelle"] and ord_item["date_livraison_estimee"]:
+                    delta = ord_item["delta_avance"]
+                    if delta is not None:
+                        if delta >= 2:
+                            c_list.append(float(score_cfg.bonus_avance_2j))
+                        elif delta >= 1:
+                            c_list.append(float(score_cfg.bonus_avance_1j))
+                        elif delta >= 0:
+                            c_list.append(float(score_cfg.normal_a_temps))
+                        elif delta >= -2:
+                            c_list.append(float(score_cfg.malus_retard_leger))
+                        elif delta >= -5:
+                            c_list.append(float(score_cfg.malus_retard_moyen))
+                        else:
+                            c_list.append(float(score_cfg.malus_retard_critique))
+
+                motif = (ord_item["motif_retouche"] or "").lower()
+                statut = (ord_item["statut"] or "").lower()
+                if ord_item["motif_retouche"] or statut == "in_retouch":
+                    if "refection" in motif or "réfection" in motif or "refaire" in motif:
+                        q_list.append(float(score_cfg.coeff_refection))
+                    else:
+                        q_list.append(float(score_cfg.coeff_retouche_mineure))
+                else:
+                    q_list.append(float(score_cfg.coeff_sans_retouche))
+
+            i_delai = (sum(c_list) / len(c_list)) if c_list else 1.0
+            i_qualite = (sum(q_list) / len(q_list)) if q_list else 1.0
+
+            raw_score = (
+                (score_cfg.weight_delai * i_delai) + (score_cfg.weight_qualite * i_qualite)
+            ) * 100.0
+            score_qualite = round(min(score_cfg.max_score, max(0.0, raw_score)), 1)
+
+        res.append(
+            {
+                "prestataire_id": pid,
+                "prestataire_nom": r["prestataire_nom"],
+                "total_commandes": total,
+                "total_livrees": livrees,
+                "taux_ponctualite": round(taux_ponctualite, 1),
+                "delai_moyen_reel": delai_moyen,
+                "taux_retouche": round(taux_retouche, 1),
+                "total_engage": round(total_engage, 2),
+                "score_qualite": score_qualite,
+            }
+        )
+    return res
+
+
+def delai_moyen_pose(
+    conn: sqlite3.Connection, date_from: str = "", date_to: str = ""
+) -> dict[str, Any]:
+    clauses: list[str] = [
+        "statut = 'fitted'",
+        "date_livraison_reelle IS NOT NULL",
+        "date_pose IS NOT NULL",
+    ]
+    params: list[Any] = []
+    if date_from.strip():
+        clauses.append("date(date_pose) >= ?")
+        params.append(date_from.strip())
+    if date_to.strip():
+        clauses.append("date(date_pose) <= ?")
+        params.append(date_to.strip())
+
+    where = " WHERE " + " AND ".join(clauses)
+
+    sql_global = f"""
+        SELECT
+            COUNT(*) AS total_posees,
+            AVG(julianday(date_pose) - julianday(date_livraison_reelle)) AS avg_delai
+        FROM prosthetic_orders
+        {where}
+    """
+    row_global = conn.execute(sql_global, params).fetchone()
+    total_posees = int(row_global["total_posees"] or 0)
+    delai_moyen = (
+        round(float(row_global["avg_delai"]), 1)
+        if row_global and row_global["avg_delai"] is not None
+        else 0.0
+    )
+
+    sql_mensuel = f"""
+        SELECT
+            strftime('%Y-%m', date_pose) AS mois,
+            COUNT(*) AS total,
+            AVG(julianday(date_pose) - julianday(date_livraison_reelle)) AS avg_delai
+        FROM prosthetic_orders
+        {where}
+        GROUP BY strftime('%Y-%m', date_pose)
+        ORDER BY mois ASC
+        LIMIT 12
+    """
+    rows_mensuel = conn.execute(sql_mensuel, params).fetchall()
+    breakdown = [
+        {
+            "mois": r["mois"],
+            "total": int(r["total"] or 0),
+            "delai_moyen": round(float(r["avg_delai"]), 1) if r["avg_delai"] is not None else 0.0,
+        }
+        for r in rows_mensuel
+    ]
+
+    return {
+        "delai_moyen_global": delai_moyen,
+        "total_posees": total_posees,
+        "breakdown_mensuel": breakdown,
+    }
+
+

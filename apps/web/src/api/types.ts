@@ -25,23 +25,10 @@ export type FeaturesSettings = S['FeaturesSettingsOut'];
 export type FeaturesSettingsIn = S['FeaturesSettingsIn'];
 
 // --- Patients ----------------------------------------------------------------
-export interface PatientPhone {
-  id?: number | null;
-  patient_id?: number;
-  telephone: string;
-  relation: string;
-  is_whatsapp: boolean;
-}
-
-export type Patient = Omit<S['PatientOut'], 'telephones'> & {
-  telephones?: PatientPhone[];
-};
-
-export type PatientIn = Omit<S['PatientIn'], 'telephones'> & {
-  telephones: PatientPhone[];
-};
-
+export type Patient = S['PatientOut'];
+export type PatientIn = S['PatientIn'];
 export type PatientList = S['PatientListOut'];
+export type PatientExport = S['PatientExportOut'];
 export type PatientDetail = S['PatientDetailOut'];
 export type Solde = S['SoldeOut'];
 
@@ -98,6 +85,12 @@ export type PrestataireReglement = S['PrestataireReglementOut'];
 export type PrestataireReglements = S['PrestataireReglementListOut'];
 export type DepenseReglement = S['DepenseReglementOut'];
 
+// --- Commandes d'Empreintes & Prothèses ---------------------------------------
+export type CommandeEmpreinte = S['CommandeEmpreinteOut'];
+export type CommandeEmpreinteIn = S['CommandeEmpreinteIn'];
+export type StatutUpdateIn = S['StatutUpdateIn'];
+export type BulkStatutIn = S['BulkStatutIn'];
+
 // --- Travaux (jobs) ----------------------------------------------------------
 export type Job = S['JobOut'];
 export type JobItem = S['JobItemOut'];
@@ -105,72 +98,21 @@ export type JobList = S['JobListOut'];
 export type JobDetail = S['JobDetailOut'];
 
 // --- Tableau de bord ---------------------------------------------------------
+export type DelaiPoseBreakdown = S['DelaiPoseBreakdown'];
 export type Dashboard = S['DashboardOut'];
 export type Kpis = S['KpisOut'];
 export type DocTypeCount = S['DocTypeCount'];
 
 // --- Rappels -----------------------------------------------------------------
-// Types définis manuellement (schéma non encore régénéré).
+// Valeurs possibles de `type` et `etat`, que le backend déclare en simple `str`.
 export type RappelType = 'alerte_interne' | 'message_patient';
 export type RappelEtat = 'planifie' | 'du' | 'a_envoyer' | 'envoye' | 'traite' | 'annule';
 
-export interface Rappel {
-  id: number;
-  type: RappelType;
-  titre: string;
-  echeance: string;
-  etat: RappelEtat;
-  lu: boolean;
-  patient_id?: number | null;
-  document_id?: number | null;
-  message?: string | null;
-  created_at?: string | null;
-  notified_at?: string | null;
-  sent_at?: string | null;
-  /** "NOM Prénom" si rattaché à un patient (fourni par la liste). */
-  patient_display?: string | null;
-}
-
-export interface RappelIn {
-  type: RappelType;
-  titre: string;
-  echeance: string;
-  patient_id?: number | null;
-  document_id?: number | null;
-  message?: string | null;
-}
-
-export interface RappelList {
-  items: Rappel[];
-  total: number;
-}
-
-export interface RappelCountActifs {
-  count: number;
-}
-
-export interface RappelProcessDus {
-  processed: number;
-}
-
-export interface WhatsAppLinkOut {
-  url: string;
-  phone_id?: number | null;
-}
-
-export interface RappelsSettingsOut {
-  notifs_enabled: boolean;
-  scheduler_interval: number;
-  default_country: string;
-  task_present: boolean;
-  task_enabled: boolean;
-  task_status?: string | null;
-  task_last_run?: string | null;
-  task_next_run?: string | null;
-}
-
-export interface RappelsSettingsIn {
-  notifs_enabled: boolean;
-  scheduler_interval: number;
-  default_country: string;
-}
+export type Rappel = S['RappelOut'];
+export type RappelIn = S['RappelIn'];
+export type RappelList = S['RappelListOut'];
+export type RappelCountActifs = S['CountActifsOut'];
+export type RappelProcessDus = S['ProcessDusOut'];
+export type WhatsAppLinkOut = S['WhatsAppLinkOut'];
+export type RappelsSettingsOut = S['RappelsSettingsOut'];
+export type RappelsSettingsIn = S['RappelsSettingsIn'];

@@ -564,6 +564,84 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/settings/rappels': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Settings Get Rappels
+     * @description Lit les paramètres Rappels et l'état courant du worker tray de fond.
+     *
+     *     Les champs `task_*` reflètent désormais l'inscription au démarrage
+     *     (HKCU\...\Run) du worker tray `crm-tray.exe`, et non plus l'ancienne
+     *     tâche planifiée `schtasks`. Conservés pour compatibilité du frontend.
+     */
+    get: operations['settings_get_rappels_api_settings_rappels_get'];
+    /**
+     * Settings Set Rappels
+     * @description Met à jour les paramètres Rappels.
+     *
+     *     L'intervalle est relu par le worker tray à chaque cycle (meta
+     *     `rappels_scheduler_interval`) — pas besoin de réinstaller quoi que ce soit.
+     */
+    put: operations['settings_set_rappels_api_settings_rappels_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/settings/rappels/install-task': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Settings Install Rappels Task
+     * @description Force la (ré)installation de l'autostart du worker tray (HKCU Run).
+     *
+     *     Utile si l'entrée a été supprimée manuellement ou si l'exe a été déplacé.
+     *     Nettoie aussi l'ancienne tâche planifiée `schtasks` si elle traîne.
+     */
+    post: operations['settings_install_rappels_task_api_settings_rappels_install_task_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/settings/rappels/test-notification': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Settings Test Rappels Notification
+     * @description Émet une notification test Windows 11.
+     *
+     *     Journalise le diagnostic (OS, disponibilité PowerShell/pywin32/plyer, moteur
+     *     utilisé) via le logger `crm.service` — qui écrit déjà dans `logs/service.log`
+     *     (RotatingFileHandler), évitant un fichier ad hoc qui grandirait sans limite.
+     */
+    post: operations['settings_test_rappels_notification_api_settings_rappels_test_notification_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/patients': {
     parameters: {
       query?: never;
@@ -576,6 +654,27 @@ export interface paths {
     put?: never;
     /** Patients Create */
     post: operations['patients_create_api_patients_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/patients/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Patients Export
+     * @description Exporte la liste filtree en .xlsx sur le poste, puis ouvre le fichier
+     *     (meme modele « cote serveur » que l'export du referentiel d'actes).
+     */
+    post: operations['patients_export_api_patients_export_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1434,6 +1533,94 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/commandes-empreintes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Commandes */
+    get: operations['list_commandes_api_commandes_empreintes_get'];
+    put?: never;
+    /** Create Commande */
+    post: operations['create_commande_api_commandes_empreintes_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/commandes-empreintes/stats-prestataires': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Stats Prestataires */
+    get: operations['get_stats_prestataires_api_commandes_empreintes_stats_prestataires_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/commandes-empreintes/{commande_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Commande */
+    get: operations['get_commande_api_commandes_empreintes__commande_id__get'];
+    /** Update Commande */
+    put: operations['update_commande_api_commandes_empreintes__commande_id__put'];
+    post?: never;
+    /** Delete Commande */
+    delete: operations['delete_commande_api_commandes_empreintes__commande_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/commandes-empreintes/{commande_id}/statut': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Update Commande Statut */
+    put: operations['update_commande_statut_api_commandes_empreintes__commande_id__statut_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/commandes-empreintes/bulk-statut': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Bulk Update Statut */
+    post: operations['bulk_update_statut_api_commandes_empreintes_bulk_statut_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/jobs': {
     parameters: {
       query?: never;
@@ -1514,6 +1701,207 @@ export interface paths {
     };
     /** Dashboard */
     get: operations['dashboard_api_dashboard_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/rappels': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Rappels List
+     * @description Liste les rappels, filtrables par état (virgule-séparés) et/ou patient.
+     */
+    get: operations['rappels_list_api_rappels_get'];
+    put?: never;
+    /**
+     * Rappels Create
+     * @description Crée un nouveau rappel (avec validation métier).
+     */
+    post: operations['rappels_create_api_rappels_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/rappels/count-actifs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Rappels Count Actifs
+     * @description Nombre de rappels actifs non lus pour le badge cloche.
+     *
+     *     Actifs = etat IN ('du', 'a_envoyer') AND lu = 0.
+     */
+    get: operations['rappels_count_actifs_api_rappels_count_actifs_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/rappels/process-dus': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Rappels Process Dus
+     * @description Traite les rappels échus (filet de sécurité au démarrage du frontend).
+     *
+     *     Effectue la transition atomique planifie → du/a_envoyer pour tous les
+     *     rappels dont l'échéance est dépassée. Idempotent : seuls les rappels à
+     *     l'état `planifie` sont touchés (cf. `rappels.traiter_rappels_dus`).
+     *
+     *     Appelé par le frontend au montage pour garantir que le badge et la liste
+     *     reflètent les rappels dus, même si la tâche planifiée Windows n'a pas tourné
+     *     depuis l'ouverture précédente.
+     */
+    post: operations['rappels_process_dus_api_rappels_process_dus_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/rappels/{rappel_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Rappels Get */
+    get: operations['rappels_get_api_rappels__rappel_id__get'];
+    /**
+     * Rappels Update
+     * @description Modifie un rappel. Refusé si l'état ne le permet plus (envoyé/traité/annulé).
+     */
+    put: operations['rappels_update_api_rappels__rappel_id__put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/rappels/{rappel_id}/ignorer': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Rappels Ignorer
+     * @description Ignore un rappel depuis la cloche.
+     *
+     *     - alerte_interne (état 'du')    → passe à 'traite'
+     *     - message_patient (état 'a_envoyer') → reste 'a_envoyer', lu=1 (sort du badge)
+     */
+    patch: operations['rappels_ignorer_api_rappels__rappel_id__ignorer_patch'];
+    trace?: never;
+  };
+  '/api/rappels/{rappel_id}/envoye': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Rappels Marquer Envoye
+     * @description Marque un rappel comme envoyé après confirmation de l'envoi WhatsApp.
+     */
+    patch: operations['rappels_marquer_envoye_api_rappels__rappel_id__envoye_patch'];
+    trace?: never;
+  };
+  '/api/rappels/{rappel_id}/traite': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Rappels Marquer Traite
+     * @description Marque un rappel comme traité manuellement.
+     */
+    patch: operations['rappels_marquer_traite_api_rappels__rappel_id__traite_patch'];
+    trace?: never;
+  };
+  '/api/rappels/{rappel_id}/annuler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Rappels Annuler
+     * @description Annule un rappel. Empêche toute mise en file ou notification future.
+     */
+    patch: operations['rappels_annuler_api_rappels__rappel_id__annuler_patch'];
+    trace?: never;
+  };
+  '/api/rappels/{rappel_id}/whatsapp-link': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Rappels Whatsapp Link
+     * @description Construit le lien wa.me pour un rappel de type message_patient.
+     *
+     *     Si `phone_id` est fourni, utilise ce numéro spécifique (sélecteur multi-numéros).
+     *     Sinon utilise le premier numéro is_whatsapp=1 du patient.
+     */
+    get: operations['rappels_whatsapp_link_api_rappels__rappel_id__whatsapp_link_get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1678,6 +2066,18 @@ export interface components {
       /** Libelle */
       libelle?: string | null;
     };
+    /** BulkStatutIn */
+    BulkStatutIn: {
+      /** Ids */
+      ids: number[];
+      /** Statut */
+      statut: string;
+    };
+    /** BulkStatutOut */
+    BulkStatutOut: {
+      /** Count */
+      count: number;
+    };
     /** CascadeIn */
     CascadeIn: {
       /** Montant */
@@ -1785,6 +2185,125 @@ export interface components {
       /** Total A Regler */
       total_a_regler: number;
     };
+    /** CommandeEmpreinteIn */
+    CommandeEmpreinteIn: {
+      /** Patient Id */
+      patient_id: number;
+      /** Prestataire Id */
+      prestataire_id: number;
+      /** Nature Travail */
+      nature_travail: string;
+      /** Date Empreinte */
+      date_empreinte: string;
+      /**
+       * Delai Jours
+       * @default 7
+       */
+      delai_jours: number;
+      /**
+       * Type Workflow
+       * @default simple
+       */
+      type_workflow: string;
+      /** Date Livraison Estimee */
+      date_livraison_estimee?: string | null;
+      /** Marque Implant */
+      marque_implant?: string | null;
+      /** Materiau */
+      materiau?: string | null;
+      /** Teinte */
+      teinte?: string | null;
+      /** Dents */
+      dents?: string | null;
+      /**
+       * Prix Prestataire
+       * @default 0
+       */
+      prix_prestataire: number;
+      /** Lien 3Shape */
+      lien_3shape?: string | null;
+      /** Notes */
+      notes?: string | null;
+      /** Prestation Ids */
+      prestation_ids?: number[] | null;
+    };
+    /** CommandeEmpreinteListOut */
+    CommandeEmpreinteListOut: {
+      /** Items */
+      items: components['schemas']['CommandeEmpreinteOut'][];
+      /** Total */
+      total: number;
+    };
+    /** CommandeEmpreinteOut */
+    CommandeEmpreinteOut: {
+      /** Id */
+      id: number;
+      /** Patient Id */
+      patient_id: number;
+      /** Prestataire Id */
+      prestataire_id: number;
+      /** Depense Id */
+      depense_id?: number | null;
+      /** Type Workflow */
+      type_workflow: string;
+      /** Statut */
+      statut: string;
+      /** Date Empreinte */
+      date_empreinte: string;
+      /** Delai Jours */
+      delai_jours: number;
+      /** Date Livraison Estimee */
+      date_livraison_estimee: string;
+      /** Date Livraison Reelle */
+      date_livraison_reelle?: string | null;
+      /** Date Pose */
+      date_pose?: string | null;
+      /** Motif Retouche */
+      motif_retouche?: string | null;
+      /** Date Renvoi Labo */
+      date_renvoi_labo?: string | null;
+      /** Nature Travail */
+      nature_travail: string;
+      /** Marque Implant */
+      marque_implant?: string | null;
+      /** Materiau */
+      materiau?: string | null;
+      /** Teinte */
+      teinte?: string | null;
+      /** Dents */
+      dents?: string | null;
+      /**
+       * Prix Prestataire
+       * @default 0
+       */
+      prix_prestataire: number;
+      /** Lien 3Shape */
+      lien_3shape?: string | null;
+      /** Notes */
+      notes?: string | null;
+      /** Reference */
+      reference?: string | null;
+      /** Created At */
+      created_at?: string | null;
+      /** Updated At */
+      updated_at?: string | null;
+      /** Patient Nom */
+      patient_nom?: string | null;
+      /** Patient Prenom */
+      patient_prenom?: string | null;
+      /** Prestataire Nom */
+      prestataire_nom?: string | null;
+      /**
+       * Prestation Ids
+       * @default []
+       */
+      prestation_ids: number[];
+    };
+    /** CountActifsOut */
+    CountActifsOut: {
+      /** Count */
+      count: number;
+    };
     /** CreanceOut */
     CreanceOut: {
       /** Nature */
@@ -1809,6 +2328,25 @@ export interface components {
       documents_by_type: components['schemas']['DocTypeCount'][];
       /** Recent Activity */
       recent_activity: components['schemas']['AuditLine'][];
+      delai_pose: components['schemas']['DelaiPoseOut'];
+    };
+    /** DelaiPoseBreakdown */
+    DelaiPoseBreakdown: {
+      /** Mois */
+      mois: string;
+      /** Total */
+      total: number;
+      /** Delai Moyen */
+      delai_moyen: number;
+    };
+    /** DelaiPoseOut */
+    DelaiPoseOut: {
+      /** Delai Moyen Global */
+      delai_moyen_global: number;
+      /** Total Posees */
+      total_posees: number;
+      /** Breakdown Mensuel */
+      breakdown_mensuel: components['schemas']['DelaiPoseBreakdown'][];
     };
     /** DepenseIn */
     DepenseIn: {
@@ -1869,6 +2407,22 @@ export interface components {
       date_paiement?: string | null;
       /** Created At */
       created_at?: string | null;
+      /** Commande Id */
+      commande_id?: number | null;
+      /** Commande Reference */
+      commande_reference?: string | null;
+      /** Commande Patient Id */
+      commande_patient_id?: number | null;
+      /** Commande Patient Nom */
+      commande_patient_nom?: string | null;
+      /** Commande Patient Prenom */
+      commande_patient_prenom?: string | null;
+      /** Commande Nature Travail */
+      commande_nature_travail?: string | null;
+      /** Commande Dents */
+      commande_dents?: string | null;
+      /** Commande Statut */
+      commande_statut?: string | null;
     };
     /** DepenseReglementOut */
     DepenseReglementOut: {
@@ -2136,6 +2690,11 @@ export interface components {
       whatsapp_api_enabled: boolean;
       /** Emailing Enabled */
       emailing_enabled: boolean;
+      /**
+       * Commandes Empreintes Enabled
+       * @default false
+       */
+      commandes_empreintes_enabled: boolean;
     };
     /** FeaturesSettingsOut */
     FeaturesSettingsOut: {
@@ -2143,6 +2702,11 @@ export interface components {
       whatsapp_api_enabled: boolean;
       /** Emailing Enabled */
       emailing_enabled: boolean;
+      /**
+       * Commandes Empreintes Enabled
+       * @default false
+       */
+      commandes_empreintes_enabled: boolean;
     };
     /** FieldIn */
     FieldIn: {
@@ -2385,6 +2949,8 @@ export interface components {
       build: string;
       /** Schema Version */
       schema_version: number;
+      /** Busy */
+      busy: boolean;
     };
     /** JobAcceptedOut */
     JobAcceptedOut: {
@@ -2475,6 +3041,35 @@ export interface components {
       dette_fournisseurs: number;
       /** Solde Net */
       solde_net: number;
+    };
+    /** LabStatOut */
+    LabStatOut: {
+      /** Prestataire Id */
+      prestataire_id: number;
+      /** Prestataire Nom */
+      prestataire_nom: string;
+      /** Total Commandes */
+      total_commandes: number;
+      /** Total Livrees */
+      total_livrees: number;
+      /** Taux Ponctualite */
+      taux_ponctualite: number;
+      /** Delai Moyen Reel */
+      delai_moyen_reel: number;
+      /** Taux Retouche */
+      taux_retouche: number;
+      /** Total Engage */
+      total_engage: number;
+      /**
+       * Score Qualite
+       * @default 100
+       */
+      score_qualite: number;
+    };
+    /** LabStatsListOut */
+    LabStatsListOut: {
+      /** Items */
+      items: components['schemas']['LabStatOut'][];
     };
     /** MailTemplateIn */
     MailTemplateIn: {
@@ -2593,6 +3188,26 @@ export interface components {
       nb_actes_a_regler: number;
       /** Total A Regler */
       total_a_regler: number;
+    };
+    /** PatientExportIn */
+    PatientExportIn: {
+      /**
+       * Search
+       * @default
+       */
+      search: string;
+      /**
+       * Filtre
+       * @default tous
+       */
+      filtre: string;
+    };
+    /** PatientExportOut */
+    PatientExportOut: {
+      /** Path */
+      path: string;
+      /** Count */
+      count: number;
     };
     /** PatientIn */
     PatientIn: {
@@ -2733,10 +3348,19 @@ export interface components {
       /** Nom */
       nom: string;
       /**
-       * Prenom
+       * Contact Firstname
        * @default
        */
-      prenom: string;
+      contact_firstname: string | null;
+      /**
+       * Contact Lastname
+       * @default
+       */
+      contact_lastname: string | null;
+      /** Prenom */
+      prenom?: string | null;
+      /** Type */
+      type?: string | null;
       /** Email */
       email?: string | null;
       /** Telephone */
@@ -2764,10 +3388,24 @@ export interface components {
       id: number;
       /** Nom */
       nom: string;
+      /** Company Name */
+      company_name?: string | null;
+      /**
+       * Contact Firstname
+       * @default
+       */
+      contact_firstname: string | null;
+      /**
+       * Contact Lastname
+       * @default
+       */
+      contact_lastname: string | null;
       /** Prenom */
       prenom: string;
       /** Display */
       display: string;
+      /** Type */
+      type?: string | null;
       /** Email */
       email?: string | null;
       /** Telephone */
@@ -2851,6 +3489,11 @@ export interface components {
       dents?: string | null;
       /** Note */
       note?: string | null;
+      /**
+       * Prosthetic Orders
+       * @default []
+       */
+      prosthetic_orders: components['schemas']['ProstheticOrderSummary'][];
     };
     /** PrintConfigIn */
     PrintConfigIn: {
@@ -2898,6 +3541,107 @@ export interface components {
       /** Selected */
       selected?: string | null;
     };
+    /**
+     * ProcessDusOut
+     * @description Résultat du traitement des rappels dus (filet de sécurité au démarrage).
+     */
+    ProcessDusOut: {
+      /** Processed */
+      processed: number;
+    };
+    /** ProstheticOrderSummary */
+    ProstheticOrderSummary: {
+      /** Order Id */
+      order_id: number;
+      /** Order Reference */
+      order_reference: string;
+      /** Order Status */
+      order_status: string;
+      /**
+       * Prix Prestataire
+       * @default 0
+       */
+      prix_prestataire: number;
+    };
+    /** RappelIn */
+    RappelIn: {
+      /** Type */
+      type: string;
+      /** Titre */
+      titre: string;
+      /** Echeance */
+      echeance: string;
+      /** Patient Id */
+      patient_id?: number | null;
+      /** Document Id */
+      document_id?: number | null;
+      /** Message */
+      message?: string | null;
+    };
+    /** RappelListOut */
+    RappelListOut: {
+      /** Items */
+      items: components['schemas']['RappelOut'][];
+      /** Total */
+      total: number;
+    };
+    /** RappelOut */
+    RappelOut: {
+      /** Id */
+      id: number;
+      /** Type */
+      type: string;
+      /** Titre */
+      titre: string;
+      /** Echeance */
+      echeance: string;
+      /** Etat */
+      etat: string;
+      /** Lu */
+      lu: boolean;
+      /** Patient Id */
+      patient_id?: number | null;
+      /** Document Id */
+      document_id?: number | null;
+      /** Message */
+      message?: string | null;
+      /** Created At */
+      created_at?: string | null;
+      /** Notified At */
+      notified_at?: string | null;
+      /** Sent At */
+      sent_at?: string | null;
+      /** Patient Display */
+      patient_display?: string | null;
+    };
+    /** RappelsSettingsIn */
+    RappelsSettingsIn: {
+      /** Notifs Enabled */
+      notifs_enabled: boolean;
+      /** Scheduler Interval */
+      scheduler_interval: number;
+      /** Default Country */
+      default_country: string;
+    };
+    /** RappelsSettingsOut */
+    RappelsSettingsOut: {
+      /** Notifs Enabled */
+      notifs_enabled: boolean;
+      /** Scheduler Interval */
+      scheduler_interval: number;
+      /** Default Country */
+      default_country: string;
+      /** Task Present */
+      task_present: boolean;
+      /** Task Enabled */
+      task_enabled: boolean;
+      /** Task Status */
+      task_status?: string | null;
+      /** Task Last Run */
+      task_last_run?: string | null;
+      /** Task Next Run */
+      task_next_run?: string | null;
+    };
     /** ReglementDepenseIn */
     ReglementDepenseIn: {
       /** Versement */
@@ -2936,6 +3680,15 @@ export interface components {
       encaisse: number;
       /** Reste */
       reste: number;
+    };
+    /** StatutUpdateIn */
+    StatutUpdateIn: {
+      /** Statut */
+      statut: string;
+      /** Motif Retouche */
+      motif_retouche?: string | null;
+      /** Delai Retouche Jours */
+      delai_retouche_jours?: number | null;
     };
     /** SummaryOut */
     SummaryOut: {
@@ -3000,6 +3753,13 @@ export interface components {
       input?: unknown;
       /** Context */
       ctx?: Record<string, never>;
+    };
+    /** WhatsAppLinkOut */
+    WhatsAppLinkOut: {
+      /** Url */
+      url: string;
+      /** Phone Id */
+      phone_id?: number | null;
     };
     /** WhatsAppSettingsIn */
     WhatsAppSettingsIn: {
@@ -5620,6 +6380,243 @@ export interface operations {
       };
     };
   };
+  settings_get_rappels_api_settings_rappels_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RappelsSettingsOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  settings_set_rappels_api_settings_rappels_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RappelsSettingsIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OkOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  settings_install_rappels_task_api_settings_rappels_install_task_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RappelsSettingsOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  settings_test_rappels_notification_api_settings_rappels_test_notification_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OkOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   patients_list_api_patients_get: {
     parameters: {
       query?: {
@@ -5746,6 +6743,75 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['DuplicateWarning'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  patients_export_api_patients_export_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PatientExportIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PatientExportOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
         };
       };
       /** @description Validation Error */
@@ -8264,6 +9330,7 @@ export interface operations {
     parameters: {
       query?: {
         search?: string;
+        type?: string | null;
         limit?: number | null;
         offset?: number;
       };
@@ -9419,6 +10486,550 @@ export interface operations {
       };
     };
   };
+  list_commandes_api_commandes_empreintes_get: {
+    parameters: {
+      query?: {
+        patient_id?: number | null;
+        prestataire_id?: number | null;
+        statut?: string | null;
+        q?: string | null;
+        date_debut?: string | null;
+        date_fin?: string | null;
+        limit?: number | null;
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CommandeEmpreinteListOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  create_commande_api_commandes_empreintes_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CommandeEmpreinteIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CommandeEmpreinteOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_stats_prestataires_api_commandes_empreintes_stats_prestataires_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LabStatsListOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  get_commande_api_commandes_empreintes__commande_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        commande_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CommandeEmpreinteOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_commande_api_commandes_empreintes__commande_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        commande_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CommandeEmpreinteIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CommandeEmpreinteOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_commande_api_commandes_empreintes__commande_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        commande_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OkOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_commande_statut_api_commandes_empreintes__commande_id__statut_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        commande_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StatutUpdateIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CommandeEmpreinteOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  bulk_update_statut_api_commandes_empreintes_bulk_statut_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BulkStatutIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BulkStatutOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   jobs_list_api_jobs_get: {
     parameters: {
       query?: {
@@ -9711,6 +11322,732 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['DashboardOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  rappels_list_api_rappels_get: {
+    parameters: {
+      query?: {
+        etat?: string | null;
+        patient_id?: number | null;
+        limit?: number | null;
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RappelListOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  rappels_create_api_rappels_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RappelIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RappelOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  rappels_count_actifs_api_rappels_count_actifs_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CountActifsOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  rappels_process_dus_api_rappels_process_dus_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProcessDusOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  rappels_get_api_rappels__rappel_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rappel_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RappelOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  rappels_update_api_rappels__rappel_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rappel_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RappelIn'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RappelOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  rappels_ignorer_api_rappels__rappel_id__ignorer_patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rappel_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RappelOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  rappels_marquer_envoye_api_rappels__rappel_id__envoye_patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rappel_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RappelOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  rappels_marquer_traite_api_rappels__rappel_id__traite_patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rappel_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RappelOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  rappels_annuler_api_rappels__rappel_id__annuler_patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rappel_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RappelOut'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  rappels_whatsapp_link_api_rappels__rappel_id__whatsapp_link_get: {
+    parameters: {
+      query?: {
+        phone_id?: number | null;
+      };
+      header?: never;
+      path: {
+        rappel_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WhatsAppLinkOut'];
         };
       };
       /** @description Bad Request */

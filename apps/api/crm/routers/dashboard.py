@@ -40,10 +40,23 @@ class AuditLine(BaseModel):
     detail: Any = None
 
 
+class DelaiPoseBreakdown(BaseModel):
+    mois: str
+    total: int
+    delai_moyen: float
+
+
+class DelaiPoseOut(BaseModel):
+    delai_moyen_global: float
+    total_posees: int
+    breakdown_mensuel: list[DelaiPoseBreakdown]
+
+
 class DashboardOut(BaseModel):
     kpis: KpisOut
     documents_by_type: list[DocTypeCount]
     recent_activity: list[AuditLine]
+    delai_pose: DelaiPoseOut
 
 
 @router.get("/dashboard", response_model=DashboardOut)
@@ -79,4 +92,18 @@ def dashboard(date_from: str = "", date_to: str = "") -> DashboardOut:
                 conn, limit=12, date_from=date_from, date_to=date_to
             )
         ]
-    return DashboardOut(kpis=kpis, documents_by_type=by_type, recent_activity=audit)
+        delai_data = repo.delai_moyen_pose(conn, date_from=date_from, date_to=date_to)
+        delai_pose = DelaiPoseOut(
+            delai_moyen_global=delai_data["delai_moyen_global"],
+            total_posees=delai_data["total_posees"],
+            breakdown_mensuel=[
+                DelaiPoseBreakdown(**item) for item in delai_data["breakdown_mensuel"]
+            ],
+        )
+    return DashboardOut(
+        kpis=kpis,
+        documents_by_type=by_type,
+        recent_activity=audit,
+        delai_pose=delai_pose,
+    )
+

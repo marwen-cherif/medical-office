@@ -1,0 +1,87 @@
+# Produit une version signée, en brouillon, quand on pousse un tag `v<version>`.
+# Procédure complète : README.md, « Publier une version ».
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Sans cette variable, l'interface repasse en euros (cf. apps/web/src/lib/format.ts).
+      VITE_DEVISE: TND
+    steps:
+      # Actions épinglées par SHA : la dernière étape a accès à la clé de signature.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # le suffixe de version est le nombre de commits
+
+      - name: Contrôler la version et les clés de signature
+        env:
+          HAS_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          version=$(node -p "require('./apps/web/package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à la version $version de apps/web/package.json."
+            exit 1
+          fi
+          if [ -z "$(node -p "require('./apps/web/src-tauri/tauri.conf.json').plugins.updater.pubkey")" ]; then
+            echo "::error::Clé publique absente de apps/web/src-tauri/tauri.conf.json (plugins.updater.pubkey)."
+            exit 1
+          fi
+          if [ "$HAS_SIGNING_KEY" != "true" ]; then
+            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY absent du dépôt GitHub."
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+
+      - run: pnpm install --frozen-lockfile
+      - run: python -m pip install -r apps/api/requirements.txt
+
+      - name: Tests backend
+        run: python -m pytest
+        working-directory: apps/api
+      - name: Tests frontend
+        run: pnpm --filter cabinet-crm-ui test:run
+
+      # Avant les sidecars : écrit crm/_build_info.py et la version de tauri.conf.json.
+      - run: node scripts/generate-build-info.js
+      - name: Compiler les sidecars Python
+        run: pnpm --filter cabinet-crm-api build
+
+      # scripts/sign-installer.js n'est volontairement pas appelé : il modifierait
+      # l'installeur après sa signature et les postes refuseraient la mise à jour.
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/web
+          tauriScript: pnpm tauri # apps/web contient aussi un package-lock.json
+          args: --config src-tauri/tauri.release.conf.json
+          tagName: ${{ github.ref_name }}
+          releaseName: ${{ github.ref_name }}
+          releaseDraft: true
+
+      # Sans signature, tauri-action n'émet qu'un avertissement et omet ce fichier.
+      - name: Vérifier que le brouillon contient latest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | grep -x latest.json

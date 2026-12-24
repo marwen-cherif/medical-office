@@ -67,12 +67,29 @@ class WhatsApp:
 
 
 @dataclass(frozen=True)
+class PrestataireScoreConfig:
+    weight_delai: float = 0.50
+    weight_qualite: float = 0.50
+    bonus_avance_2j: float = 1.15
+    bonus_avance_1j: float = 1.05
+    normal_a_temps: float = 1.00
+    malus_retard_leger: float = 0.70
+    malus_retard_moyen: float = 0.30
+    malus_retard_critique: float = 0.00
+    coeff_sans_retouche: float = 1.00
+    coeff_retouche_mineure: float = 0.60
+    coeff_refection: float = 0.00
+    max_score: float = 100.0
+
+
+@dataclass(frozen=True)
 class Config:
     paths: Paths
     mailjet: Mailjet
     mail: Mail
     ai: AIConfig
     whatsapp: WhatsApp
+    prestataire_score: PrestataireScoreConfig = PrestataireScoreConfig()
 
 
 def app_dir() -> Path:
@@ -154,4 +171,27 @@ def load_config(config_path: Path | None = None) -> Config:
     ).strip()
     whatsapp = WhatsApp(message_repli=message_repli)
 
-    return Config(paths=paths, mailjet=mailjet, mail=mail, ai=ai, whatsapp=whatsapp)
+    prestataire_score = PrestataireScoreConfig(
+        weight_delai=parser.getfloat("prestataire_score", "weight_delai", fallback=0.50),
+        weight_qualite=parser.getfloat("prestataire_score", "weight_qualite", fallback=0.50),
+        bonus_avance_2j=parser.getfloat("prestataire_score", "bonus_avance_2j", fallback=1.15),
+        bonus_avance_1j=parser.getfloat("prestataire_score", "bonus_avance_1j", fallback=1.05),
+        normal_a_temps=parser.getfloat("prestataire_score", "normal_a_temps", fallback=1.00),
+        malus_retard_leger=parser.getfloat("prestataire_score", "malus_retard_leger", fallback=0.70),
+        malus_retard_moyen=parser.getfloat("prestataire_score", "malus_retard_moyen", fallback=0.30),
+        malus_retard_critique=parser.getfloat("prestataire_score", "malus_retard_critique", fallback=0.00),
+        coeff_sans_retouche=parser.getfloat("prestataire_score", "coeff_sans_retouche", fallback=1.00),
+        coeff_retouche_mineure=parser.getfloat("prestataire_score", "coeff_retouche_mineure", fallback=0.60),
+        coeff_refection=parser.getfloat("prestataire_score", "coeff_refection", fallback=0.00),
+        max_score=parser.getfloat("prestataire_score", "max_score", fallback=100.0),
+    )
+
+    return Config(
+        paths=paths,
+        mailjet=mailjet,
+        mail=mail,
+        ai=ai,
+        whatsapp=whatsapp,
+        prestataire_score=prestataire_score,
+    )
+

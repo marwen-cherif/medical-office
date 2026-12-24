@@ -3,13 +3,9 @@ import {
   Activity,
   Banknote,
   FileStack,
-  FileText,
   Hourglass,
-  Send,
   TrendingDown,
   TrendingUp,
-  UserPlus,
-  Users,
   UserX,
   Wallet,
 } from 'lucide-react';
@@ -19,29 +15,34 @@ import { humanizeError } from '@/lib/errors';
 import { fmtDevise, humanize, isoToFrDateTime, monthRange } from '@/lib/format';
 import { Montant } from '@/components/common/Montant';
 import { useDashboard } from '@/hooks/dashboard';
-import type { DocTypeCount, Kpis } from '@/api/types';
+import type { DocTypeCount, Kpis, DelaiPoseBreakdown } from '@/api/types';
 
-/** Tuile KPI : libellé discret, valeur en avant, icône lucide. */
-function KpiTile({
+/** Carte KPI exécutive avec valeur principale + sous-texte contextuel. */
+function ExecutiveKpiTile({
   label,
   value,
+  subtext,
   icon: Icon,
   valueClass,
 }: {
   label: string;
   value: string;
+  subtext?: string;
   icon: LucideIcon;
   valueClass?: string;
 }) {
   return (
-    <div className="rounded-[var(--radius)] border border-line bg-white p-4">
+    <div className="rounded-xl border border-line bg-white p-4 shadow-2xs">
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-medium text-muted">{label}</p>
-        <Icon className="size-4 shrink-0 text-navy" />
+        <div className="p-1.5 rounded-lg bg-navy/5 text-navy">
+          <Icon className="size-4 shrink-0" />
+        </div>
       </div>
-      <p className={`mt-2 text-xl font-semibold tabular-nums ${valueClass ?? 'text-ink'}`}>
+      <p className={`mt-1.5 text-2xl font-bold tabular-nums ${valueClass ?? 'text-ink'}`}>
         {value}
       </p>
+      {subtext && <p className="mt-1 text-xs text-muted font-medium truncate">{subtext}</p>}
     </div>
   );
 }
@@ -106,6 +107,31 @@ function LegendRow({
   );
 }
 
+/** Ligne de légende pour les nombres d'entités (ex: patients, documents). */
+function LegendCountRow({
+  color,
+  label,
+  count,
+  total,
+}: {
+  color: string;
+  label: string;
+  count: number;
+  total?: number;
+}) {
+  const pct = total && total > 0 ? Math.round((count / total) * 100) : 0;
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+      <span className="text-muted">{label}</span>
+      <div className="ml-auto flex items-center gap-2">
+        <span className="font-semibold text-ink tabular-nums">{count}</span>
+        {total !== undefined && <span className="w-10 text-right tabular-nums text-xs text-muted">{pct}%</span>}
+      </div>
+    </div>
+  );
+}
+
 /** Carte « balance » : un donut à deux parts + légende. */
 function BalanceCard({
   title,
@@ -157,52 +183,40 @@ export function TableauDeBord() {
 
       {kpis && (
         <div className="space-y-6">
-          {/* Grille de KPI */}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <KpiTile label="CA encaissé" value={fmtDevise(kpis.ca_encaisse)} icon={Banknote} />
-            <KpiTile label="Encours à recouvrer" value={fmtDevise(kpis.encours)} icon={Wallet} />
-            <KpiTile
+          {/* Grille de KPI essentiels (4 cartes exécutives) */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <ExecutiveKpiTile
+              label="CA encaissé"
+              value={fmtDevise(kpis.ca_encaisse)}
+              subtext={`${kpis.nb_paiements_encaisses} encaissement${kpis.nb_paiements_encaisses > 1 ? 's' : ''}`}
+              icon={Banknote}
+            />
+            <ExecutiveKpiTile
+              label="Encours à recouvrer"
+              value={fmtDevise(kpis.encours)}
+              subtext={`${kpis.nb_patients_impayes} patient${kpis.nb_patients_impayes > 1 ? 's' : ''} avec impayés`}
+              icon={Wallet}
+              valueClass={kpis.encours > 0 ? 'text-amber' : 'text-ink'}
+            />
+            <ExecutiveKpiTile
+              label="Dépenses réglées"
+              value={fmtDevise(kpis.depenses_reglees)}
+              subtext={`Dette fournisseurs : ${fmtDevise(kpis.dette_fournisseurs)}`}
+              icon={TrendingDown}
+            />
+            <ExecutiveKpiTile
               label="Solde net"
               value={fmtDevise(kpis.solde_net)}
+              subtext="Recettes - Dépenses"
               icon={kpis.solde_net >= 0 ? TrendingUp : TrendingDown}
               valueClass={kpis.solde_net >= 0 ? 'text-green' : 'text-red'}
             />
-            <KpiTile
-              label="Dépenses payées"
-              value={fmtDevise(kpis.depenses_reglees)}
-              icon={TrendingDown}
-            />
-            <KpiTile
-              label="Dette fournisseurs"
-              value={fmtDevise(kpis.dette_fournisseurs)}
-              icon={TrendingDown}
-            />
-            <KpiTile
-              label="Paiements encaissés"
-              value={String(kpis.nb_paiements_encaisses)}
-              icon={Banknote}
-            />
-            <KpiTile label="Documents créés" value={String(kpis.nb_documents)} icon={FileStack} />
-            <KpiTile label="Brouillons" value={String(kpis.nb_brouillons)} icon={FileText} />
-            <KpiTile label="Envoyés" value={String(kpis.nb_envoyes)} icon={Send} />
-            <KpiTile
-              label="Nouveaux patients"
-              value={String(kpis.nb_nouveaux_patients)}
-              icon={UserPlus}
-            />
-            <KpiTile label="Total patients" value={String(kpis.nb_patients)} icon={Users} />
-            <KpiTile
-              label="Avec impayés"
-              value={String(kpis.nb_patients_impayes)}
-              icon={UserX}
-              valueClass={kpis.nb_patients_impayes > 0 ? 'text-amber' : 'text-ink'}
-            />
           </div>
 
-          {/* Cartes balance (donuts) */}
-          <div className="grid gap-3 lg:grid-cols-2">
+          {/* Grille de Graphiques de Synthèse (Donuts & Chartings fusionnés) */}
+          <div className="grid gap-4 lg:grid-cols-2">
             <BalanceCard
-              title="Trésorerie"
+              title="Trésorerie & Recouvrement"
               donut={<Donut a={kpis.ca_encaisse} b={kpis.encours} colorA={GREEN} colorB={AMBER} />}
             >
               <LegendRow
@@ -238,7 +252,7 @@ export function TableauDeBord() {
                 total={kpis.ca_encaisse + kpis.depenses_reglees}
               />
               <div className="mt-1 flex items-center justify-between border-t border-line pt-2 text-sm">
-                <span className="text-muted">Solde net</span>
+                <span className="text-muted font-medium">Solde net</span>
                 <span
                   className={`tabular-nums font-semibold ${
                     kpis.solde_net >= 0 ? 'text-green' : 'text-red'
@@ -248,7 +262,139 @@ export function TableauDeBord() {
                 </span>
               </div>
             </BalanceCard>
+
+            {/* Fusion : Charting Patientèle (Nouveaux Patients + Total Patients + Impayés) */}
+            <BalanceCard
+              title="Patientèle & Acquisitions"
+              donut={
+                <Donut
+                  a={kpis.nb_nouveaux_patients}
+                  b={Math.max(0, kpis.nb_patients - kpis.nb_nouveaux_patients)}
+                  colorA={NAVY}
+                  colorB="var(--color-line)"
+                />
+              }
+            >
+              <LegendCountRow
+                color={NAVY}
+                label="Nouveaux patients (période)"
+                count={kpis.nb_nouveaux_patients}
+                total={kpis.nb_patients}
+              />
+              <LegendCountRow
+                color="var(--color-line)"
+                label="Patients antérieurs"
+                count={Math.max(0, kpis.nb_patients - kpis.nb_nouveaux_patients)}
+                total={kpis.nb_patients}
+              />
+              <div className="mt-2 flex items-center justify-between border-t border-line pt-2 text-xs">
+                <span className="text-muted font-medium">Total patientèle : <strong className="text-ink font-semibold">{kpis.nb_patients}</strong></span>
+                {kpis.nb_patients_impayes > 0 ? (
+                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                    <UserX className="size-3" /> {kpis.nb_patients_impayes} avec impayés
+                  </span>
+                ) : (
+                  <span className="text-emerald-700 font-medium bg-emerald-50 px-2 py-0.5 rounded">À jour</span>
+                )}
+              </div>
+            </BalanceCard>
+
+            {/* Fusion : Charting Documents & Envois */}
+            <BalanceCard
+              title="Documents & Envois"
+              donut={
+                <Donut
+                  a={kpis.nb_envoyes}
+                  b={kpis.nb_brouillons}
+                  colorA={TEAL}
+                  colorB={AMBER}
+                />
+              }
+            >
+              <LegendCountRow
+                color={TEAL}
+                label="Envoyés (Mail/WhatsApp)"
+                count={kpis.nb_envoyes}
+                total={kpis.nb_documents}
+              />
+              <LegendCountRow
+                color={AMBER}
+                label="Brouillons"
+                count={kpis.nb_brouillons}
+                total={kpis.nb_documents}
+              />
+              <div className="mt-2 flex items-center justify-between border-t border-line pt-2 text-xs">
+                <span className="text-muted font-medium">Total créés : <strong className="text-ink font-semibold">{kpis.nb_documents}</strong></span>
+              </div>
+            </BalanceCard>
           </div>
+
+          {/* Suivi du délai Réception -> Pose Cabinet */}
+          {q.data?.delai_pose && (
+            <div className="rounded-[var(--radius)] border border-line bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 rounded-lg bg-navy/5 text-navy">
+                    <Hourglass className="size-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-semibold text-ink">
+                      Délai moyen Cabinet (Réception → Pose en bouche)
+                    </h2>
+                    <p className="text-xs text-muted">
+                      Moyenne du temps entre la livraison par le laboratoire et la pose effective sur le patient.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-baseline gap-2 bg-bg px-3 py-1.5 rounded-md border border-line">
+                  <span className="text-xl font-bold text-navy">
+                    {q.data.delai_pose.delai_moyen_global} j
+                  </span>
+                  <span className="text-xs text-muted">
+                    ({q.data.delai_pose.total_posees} prothèse{q.data.delai_pose.total_posees > 1 ? 's' : ''} posée{q.data.delai_pose.total_posees > 1 ? 's' : ''})
+                  </span>
+                </div>
+              </div>
+
+              {q.data.delai_pose.breakdown_mensuel.length > 0 ? (
+                <div className="mt-4 pt-2 border-t border-line">
+                  <p className="text-xs font-medium text-muted mb-3">Évolution mensuelle du délai moyen (en jours)</p>
+                  <div className="flex items-end gap-3 h-32 pt-6 pb-2 px-2 overflow-x-auto">
+                    {q.data.delai_pose.breakdown_mensuel.map((item: DelaiPoseBreakdown) => {
+                      const maxVal = Math.max(
+                        ...q.data!.delai_pose!.breakdown_mensuel.map((b: DelaiPoseBreakdown) => b.delai_moyen),
+                        1
+                      );
+                      const barHeight = Math.max(Math.round((item.delai_moyen / maxVal) * 80), 8);
+                      return (
+                        <div key={item.mois} className="flex flex-col items-center gap-1.5 flex-1 min-w-[48px]">
+                          <span className="text-[11px] font-semibold text-ink tabular-nums">
+                            {item.delai_moyen}j
+                          </span>
+                          <div className="w-full bg-navy/10 rounded-t-sm flex items-end justify-center h-20 relative group">
+                            <div
+                              className="w-full bg-navy rounded-t-sm transition-all group-hover:bg-navy/80"
+                              style={{ height: `${barHeight}px` }}
+                            />
+                            <div className="absolute bottom-full mb-1 hidden group-hover:block bg-ink text-white text-[10px] rounded px-1.5 py-0.5 whitespace-nowrap z-10">
+                              {item.total} pose(s)
+                            </div>
+                          </div>
+                          <span className="text-[10px] text-muted truncate max-w-full">
+                            {item.mois}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-muted italic mt-2">
+                  Aucune prothèse marquée comme posée sur cette période pour calculer le graphique.
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Répartition des documents + Activité récente */}
           <div className="grid gap-3 lg:grid-cols-2">

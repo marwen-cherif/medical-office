@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils';
 export type ComboboxOption = {
   value: string;
   label: string;
+  /** Sous-titre affiché sur la 2e ligne (ex: Nom du contact, description). */
+  sublabel?: string;
   /** Texte additionnel pris en compte par la recherche (code, synonymes…). */
   keywords?: string;
   disabled?: boolean;
@@ -34,10 +36,13 @@ export interface ComboboxProps {
   creatable?: boolean;
   /** Libellé de la rangée de création (défaut : « Créer « X » »). */
   createLabel?: (query: string) => string;
+  onSearchChange?: (query: string) => void;
+  loading?: boolean;
 }
 
-// Hauteur de ligne FIXE : indispensable au fenêtrage (virtualisation) ci-dessous.
-const ROW_HEIGHT = 34;
+// Hauteur de ligne par défaut (sans sublabel)
+const DEFAULT_ROW_HEIGHT = 34;
+const SUBLABEL_ROW_HEIGHT = 46;
 // Nombre de lignes visibles avant scroll (hauteur du panneau).
 const MAX_VISIBLE = 8;
 // Lignes rendues au-delà de la fenêtre visible (haut + bas) pour un scroll fluide.
@@ -80,6 +85,8 @@ export function Combobox({
   allowClear = false,
   creatable = false,
   createLabel = (q) => `Créer « ${q} »`,
+  onSearchChange,
+  loading,
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState('');
@@ -89,6 +96,8 @@ export function Combobox({
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const searchCb = React.useRef(onSearchChange);
+  searchCb.current = onSearchChange;
   const listboxId = React.useId();
 
   const selected = React.useMemo(
@@ -98,14 +107,20 @@ export function Combobox({
   // Valeur creatable hors `options` : on affiche tout de même le texte courant.
   const hasValue = value != null && value !== '';
   const triggerLabel = selected ? selected.label : hasValue ? String(value) : '';
+  const hasSublabels = React.useMemo(() => options.some((o) => !!o.sublabel), [options]);
+  const rowHeight = hasSublabels ? SUBLABEL_ROW_HEIGHT : DEFAULT_ROW_HEIGHT;
 
   const filtered = React.useMemo(() => {
+    if (onSearchChange) return options;
     const q = fold(query.trim());
     if (!q) return options;
     return options.filter(
-      (o) => fold(o.label).includes(q) || (o.keywords ? fold(o.keywords).includes(q) : false)
+      (o) =>
+        fold(o.label).includes(q) ||
+        (o.sublabel ? fold(o.sublabel).includes(q) : false) ||
+        (o.keywords ? fold(o.keywords).includes(q) : false)
     );
-  }, [options, query]);
+  }, [options, query, onSearchChange]);
 
   // Rangée de création (en queue de liste) si la saisie n'existe pas déjà.
   const q = query.trim();
@@ -118,8 +133,8 @@ export function Combobox({
   }, [filtered, showCreate, q]);
 
   // Fenêtre rendue : [startIndex, endIndex[ autour de la position de scroll.
-  const total = entries.length * ROW_HEIGHT;
-  const startIndex = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
+  const total = entries.length * rowHeight;
+  const startIndex = Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN);
   const endIndex = Math.min(entries.length, startIndex + MAX_VISIBLE + OVERSCAN * 2);
   const windowed = entries.slice(startIndex, endIndex);
 
@@ -151,17 +166,18 @@ export function Combobox({
     setActive(0);
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
     setScrollTop(0);
+    searchCb.current?.(query);
   }, [query]);
 
   // Garde la ligne active visible (hauteur fixe ⇒ calcul exact).
   React.useEffect(() => {
     const el = scrollRef.current;
     if (!el || !open) return;
-    const top = active * ROW_HEIGHT;
-    const bottom = top + ROW_HEIGHT;
+    const top = active * rowHeight;
+    const bottom = top + rowHeight;
     if (top < el.scrollTop) el.scrollTop = top;
     else if (bottom > el.scrollTop + el.clientHeight) el.scrollTop = bottom - el.clientHeight;
-  }, [active, open]);
+  }, [active, open, rowHeight]);
 
   function entryDisabled(i: number): boolean {
     const e = entries[i];
@@ -280,15 +296,17 @@ export function Combobox({
             id={listboxId}
             onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
             className="overflow-y-auto overflow-x-hidden"
-            style={{ maxHeight: MAX_VISIBLE * ROW_HEIGHT }}
+            style={{ maxHeight: MAX_VISIBLE * rowHeight }}
           >
             {entries.length === 0 ? (
-              <div className="px-2 py-6 text-center text-sm text-muted">{emptyText}</div>
+              <div className="px-2 py-6 text-center text-sm text-muted">
+                {loading ? 'Chargement…' : emptyText}
+              </div>
             ) : (
               <div style={{ height: total, position: 'relative' }}>
                 <ul
                   className="absolute inset-x-0 m-0 list-none p-0"
-                  style={{ top: startIndex * ROW_HEIGHT }}
+                  style={{ top: startIndex * rowHeight }}
                 >
                   {windowed.map((entry, k) => {
                     const index = startIndex + k;
@@ -305,7 +323,7 @@ export function Combobox({
                             ev.preventDefault();
                             commit(index);
                           }}
-                          style={{ height: ROW_HEIGHT }}
+                          style={{ height: rowHeight }}
                           className={cn(
                             'flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 text-sm text-navy',
                             isActive ? 'bg-bg' : ''
@@ -331,7 +349,7 @@ export function Combobox({
                           ev.preventDefault();
                           commit(index);
                         }}
-                        style={{ height: ROW_HEIGHT }}
+                        style={{ height: rowHeight }}
                         className={cn(
                           'flex select-none items-center gap-2 rounded-sm px-2 text-sm',
                           opt.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
@@ -341,7 +359,12 @@ export function Combobox({
                         <span className="flex size-4 shrink-0 items-center justify-center">
                           {isSelected && <Check className="size-4 text-navy" />}
                         </span>
-                        <span className="truncate">{opt.label}</span>
+                        <div className="flex flex-col min-w-0 flex-1 py-0.5">
+                          <span className="truncate text-ink font-medium leading-tight">{opt.label}</span>
+                          {opt.sublabel && (
+                            <span className="truncate text-xs text-muted leading-tight">{opt.sublabel}</span>
+                          )}
+                        </div>
                       </li>
                     );
                   })}

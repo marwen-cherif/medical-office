@@ -28,14 +28,15 @@ hiddenimports = [
     # win32 pour la chaine de secours des notifications (win32gui balloon) et
     # pour le mutex singleton (ctypes.windll, pas d'import win32 requis ici).
     'win32api', 'win32con', 'win32gui',
-    'crm._build_info',  # genere par build ; absent = avertissement
+    'crm._build_info',
+    'sqlmodel', 'sqlalchemy',
 ]
-# Pillow et pywin32 : collecte explicite (extensions natives a embarquer).
-for pkg in ('PIL', 'win32com'):
+for pkg in ('PIL', 'win32com', 'sqlmodel', 'sqlalchemy'):
     d, b, h = collect_all(pkg)
     datas += d
     binaries += b
     hiddenimports += h
+
 
 
 a = Analysis(

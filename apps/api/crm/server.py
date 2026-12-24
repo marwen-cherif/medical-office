@@ -52,7 +52,7 @@ import socket
 import sys
 import threading
 import traceback
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import Any, Callable, Optional
 
@@ -233,6 +233,9 @@ class AppState:
         # Operations longues serialisees dans un unique thread worker (COM initialise
         # dans ce thread, jamais dans la boucle ASGI — cf. design R4).
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="crm-job")
+        # Operations non terminees, y compris si l'ecran qui les suivait est ferme
+        # (la file SSE de JobManager, elle, disparait a la deconnexion du client).
+        self.active_jobs: set[Future] = set()
         self.jobs = JobManager()
         self.loop: Optional[asyncio.AbstractEventLoop] = None
 
@@ -308,7 +311,9 @@ def _run_job(job_id: str, fn: Callable[[Callable[[float, str], None]], Any]) -> 
 def submit_job(fn: Callable[[Callable[[float, str], None]], Any]) -> str:
     """Cree un job, le planifie dans le worker serialise, renvoie son identifiant."""
     job_id = STATE.jobs.create()
-    STATE.executor.submit(_run_job, job_id, fn)
+    future = STATE.executor.submit(_run_job, job_id, fn)
+    STATE.active_jobs.add(future)
+    future.add_done_callback(STATE.active_jobs.discard)
     return job_id
 
 
@@ -486,11 +491,13 @@ class CategoryExportOut(BaseModel):
 class FeaturesSettingsOut(BaseModel):
     whatsapp_api_enabled: bool
     emailing_enabled: bool
+    commandes_empreintes_enabled: bool = False
 
 
 class FeaturesSettingsIn(BaseModel):
     whatsapp_api_enabled: bool
     emailing_enabled: bool
+    commandes_empreintes_enabled: bool = False
 
 
 class WhatsAppSettingsOut(BaseModel):
@@ -521,6 +528,7 @@ class HealthOut(BaseModel):
     version: str
     build: str
     schema_version: int
+    busy: bool  # generation, impression ou envoi en cours
 
 
 # =============================================================================
@@ -686,6 +694,7 @@ def health() -> HealthOut:
         version=version.__version__,
         build=version.build_tag(),
         schema_version=SCHEMA_VERSION,
+        busy=bool(STATE.active_jobs),
     )
 
 
@@ -1148,9 +1157,13 @@ def settings_get_features() -> FeaturesSettingsOut:
     with db() as conn:
         whatsapp_api_enabled = repo.get_setting(conn, "whatsapp_api_enabled") == "true"
         emailing_enabled = repo.get_setting(conn, "emailing_enabled") != "false"
+        commandes_empreintes_enabled = (
+            repo.get_setting(conn, "commandes_empreintes_enabled") == "true"
+        )
     return FeaturesSettingsOut(
         whatsapp_api_enabled=whatsapp_api_enabled,
         emailing_enabled=emailing_enabled,
+        commandes_empreintes_enabled=commandes_empreintes_enabled,
     )
 
 
@@ -1164,6 +1177,11 @@ def settings_set_features(body: FeaturesSettingsIn) -> OkOut:
         )
         repo.set_setting(
             conn, "emailing_enabled", "true" if body.emailing_enabled else "false"
+        )
+        repo.set_setting(
+            conn,
+            "commandes_empreintes_enabled",
+            "true" if body.commandes_empreintes_enabled else "false",
         )
     return OkOut()
 
@@ -1630,7 +1648,7 @@ def _init_db() -> None:
         )
         config_migrate.migrate(config_path, default_path)
     except Exception as e:
-        logger.error("Erreur lors de la migration de config.ini : %s", e)
+        _log.error("Erreur lors de la migration de config.ini : %s", e)
 
     backup.backup_db()
     conn = connect()
@@ -1663,6 +1681,28 @@ def _init_db() -> None:
         _autostart.install()
     except Exception:  # noqa: BLE001
         pass
+
+
+def _signaler_echec_demarrage(exc: Exception) -> None:
+    """Journalise ET affiche un echec de demarrage : sans handshake, la coquille
+    Tauri n'ouvre aucune fenetre et l'utilisateur ne verrait rien."""
+    _log.error("Demarrage impossible.", exc_info=exc)
+    raison = (
+        "La base de données provient d'une version plus récente de l'application. "
+        "Installez la dernière version."
+        if isinstance(exc, SchemaTooNewError)
+        else str(exc) or type(exc).__name__
+    )
+    if os.name == "nt":
+        import ctypes
+
+        # 0x10 = icone d'erreur, 0x10000 = premier plan. Bloque jusqu'au clic sur OK.
+        ctypes.windll.user32.MessageBoxW(
+            None,
+            f"L'application ne peut pas démarrer.\n\n{raison}",
+            "Cabinet CRM",
+            0x10 | 0x10000,
+        )
 
 
 def create_server(
@@ -1838,8 +1878,12 @@ def run(
             access_log=False,
         )
         return
-    _init_db()
-    server, sock, actual_port = create_server(host, port, token)
+    try:
+        _init_db()
+        server, sock, actual_port = create_server(host, port, token)
+    except Exception as exc:  # noqa: BLE001
+        _signaler_echec_demarrage(exc)
+        sys.exit(1)
     _set_process_title(f"Cabinet CRM — Backend (port {actual_port})")
     # Handshake : la coquille (Tauri) lit cette ligne sur stdout pour decouvrir le
     # port effectif et le jeton, puis ouvre la WebView pointant sur l'UI.

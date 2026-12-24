@@ -103,7 +103,7 @@ export function RappelFormDialog({ target, onClose, defaultPatientId, defaultDoc
   useEffect(() => {
     if (!isOpen) return;
     if (isEdit) {
-      setType(target.type);
+      setType(target.type as RappelType);
       setTitre(target.titre);
       setEcheance((target.echeance ?? '').slice(0, 10));
       // `message` stocke à la fois la description (alerte) et le message WA

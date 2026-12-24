@@ -24,14 +24,16 @@ hiddenimports = [
     # Rappels automatiques : service de fond headless + planificateur Windows
     'crm.rappels', 'crm.service', 'crm.scheduler',
     'crm.routers.rappels',
+    'sqlmodel', 'sqlalchemy',
 ]
 # FastAPI/uvicorn/pydantic + moteur : on collecte tout pour ne rien oublier
 # (starlette, anyio, pydantic_core, etc. sont tires transitvement). openpyxl est
 # importe tardivement (crm/import_actes.py) -> PyInstaller le rate sans collecte
 # explicite : indispensable a l'export/import du referentiel d'actes en .xlsx.
-for pkg in ('fastapi', 'uvicorn', 'pydantic', 'starlette', 'win32com', 'docx', 'PIL', 'openpyxl'):
+for pkg in ('fastapi', 'uvicorn', 'pydantic', 'starlette', 'win32com', 'docx', 'PIL', 'openpyxl', 'sqlmodel', 'sqlalchemy'):
     d, b, h = collect_all(pkg)
     datas += d; binaries += b; hiddenimports += h
+
 
 
 a = Analysis(

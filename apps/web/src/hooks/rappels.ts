@@ -2,8 +2,8 @@
  * Hooks TanStack Query pour les rappels automatiques.
  *
  * API backend : /api/rappels + /api/settings/rappels
- * Tous les appels passent par `client` (openapi-fetch typé) ou fetch direct pour
- * les routes non encore générées dans schema.d.ts.
+ * Les appels passent par `apiFetch` : TypeScript ne vérifie donc ni le chemin ni le
+ * type de réponse annoncé, contrairement à `client` (lib/api.ts).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
@@ -20,7 +20,7 @@ import type {
 } from '@/api/types';
 
 // ---------------------------------------------------------------------------
-// Helpers fetch direct (les routes rappels ne sont pas encore dans schema.d.ts)
+// Helpers fetch direct
 // ---------------------------------------------------------------------------
 
 async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {

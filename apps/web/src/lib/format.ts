@@ -46,6 +46,8 @@ export function fmtDevise(value: number | null | undefined): string {
   return `${fmtMontant(value)} ${DEVISE.symbole}`;
 }
 
+export const formatEuro = fmtDevise;
+
 /**
  * Valeur pour un champ de saisie de montant : décimales de la devise, point
  * décimal (jamais de séparateur de milliers). Remplace les `toFixed(2)` codés en
@@ -243,6 +245,31 @@ export const JOB_ITEM_STATUTS: Record<string, { label: string; variant: BadgeVar
   skip: { label: 'Ignoré', variant: 'muted' },
   erreur: { label: 'Erreur', variant: 'danger' },
 };
+
+// --- Statuts de commandes prothétiques ----------------------------------------
+export const PROSTHETIC_ORDER_STATUTS: Record<string, { label: string; variant: BadgeVariant }> = {
+  ordered: { label: 'En cours labo', variant: 'outline' },
+  armature_delivered: { label: 'Armature livrée', variant: 'outline' },
+  armature_fitted: { label: 'Armature essayée', variant: 'outline' },
+  biscuit_delivered: { label: 'Biscuit livré', variant: 'outline' },
+  biscuit_fitted: { label: 'Biscuit essayé', variant: 'outline' },
+  in_retouch: { label: 'En retouche labo', variant: 'outline' },
+  delivered: { label: 'Prothèse livrée', variant: 'outline' },
+  fitted: { label: 'Prothèse posée', variant: 'success' },
+  cancelled: { label: 'Annulée', variant: 'muted' },
+  // Legacy French fallbacks
+  commandee: { label: 'En cours labo', variant: 'outline' },
+  essayage_armature: { label: 'Armature essayée', variant: 'outline' },
+  essayage_biscuit: { label: 'Biscuit essayé', variant: 'outline' },
+  en_retouche: { label: 'En retouche labo', variant: 'outline' },
+  livree: { label: 'Prothèse livrée', variant: 'outline' },
+  posee: { label: 'Prothèse posée', variant: 'success' },
+  annulee: { label: 'Annulée', variant: 'muted' },
+};
+
+export function getProstheticStatusLabel(statut: string): string {
+  return PROSTHETIC_ORDER_STATUTS[statut]?.label ?? humanize(statut);
+}
 
 // --- Modes de paiement (cf. _MODE_LABELS) ------------------------------------
 export const MODE_LABELS: Record<string, string> = {

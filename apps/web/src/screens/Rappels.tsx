@@ -38,6 +38,8 @@ import { RappelFormDialog } from './rappels/RappelFormDialog';
 import { rappelEtatBadge, rappelTypeLabel } from '@/lib/rappels';
 import type { Rappel } from '@/api/types';
 
+import { Card, CardContent } from '@/components/ui/card';
+
 // ---------------------------------------------------------------------------
 // Filtres d'état
 // ---------------------------------------------------------------------------
@@ -85,59 +87,63 @@ export function Rappels() {
   const canEdit = (r: Rappel) => !['envoye', 'traite', 'annule'].includes(r.etat);
 
   return (
-    <div className="mx-auto max-w-5xl p-8">
+    <div className="p-6 space-y-6 max-w-7xl mx-auto">
       {/* En-tête */}
-      <header className="mb-6 flex items-center gap-4">
-        <div className="flex-1">
-          <h1 className="text-2xl font-semibold text-ink">Rappels</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Gestion des Rappels & Notifications</h1>
           <p className="mt-1 text-sm text-muted">
-            Alertes internes et messages patients WhatsApp planifiés.
+            Alertes internes du cabinet et relances patients par WhatsApp.
           </p>
         </div>
-        <Button variant="ghost" size="icon" onClick={() => refetch()} title="Actualiser">
-          <RefreshCw className="size-4" />
-        </Button>
-        <Button onClick={() => setFormTarget('new')}>
-          <Plus className="size-4" /> Nouveau rappel
-        </Button>
-      </header>
-
-      {/* Filtres */}
-      <div className="mb-4 flex flex-wrap gap-2">
-        {FILTRES.map((f) => (
-          <button
-            key={f.value}
-            type="button"
-            onClick={() => setFiltreEtat(f.value)}
-            className={[
-              'rounded-full border px-3 py-1 text-sm font-medium transition-colors',
-              filtreEtat === f.value
-                ? 'border-navy bg-navy text-white'
-                : 'border-line bg-white text-ink hover:bg-bg',
-            ].join(' ')}
-          >
-            {f.label}
-          </button>
-        ))}
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="icon" onClick={() => refetch()} title="Actualiser">
+            <RefreshCw className="size-4" />
+          </Button>
+          <Button onClick={() => setFormTarget('new')} className="bg-navy hover:bg-navy/90 text-white gap-2">
+            <Plus className="size-4" /> Nouveau rappel
+          </Button>
+        </div>
       </div>
 
-      {/* États de chargement */}
-      {isLoading && <p className="py-12 text-center text-muted">Chargement…</p>}
-      {isError && <p className="py-12 text-center text-red">{humanizeError(error)}</p>}
+      <Card className="border-line bg-white shadow-xs">
+        <CardContent className="p-4 space-y-4">
+          {/* Filtres */}
+          <div className="flex flex-wrap gap-2">
+            {FILTRES.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                onClick={() => setFiltreEtat(f.value)}
+                className={[
+                  'rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors',
+                  filtreEtat === f.value
+                    ? 'border-navy bg-navy text-white'
+                    : 'border-line bg-white text-ink hover:bg-bg/60',
+                ].join(' ')}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
 
-      {/* Table */}
-      {!isLoading && !isError && (
-        <>
-          {items.length === 0 ? (
-            <div className="rounded-[var(--radius)] border border-line bg-white py-16 text-center text-muted">
-              Aucun rappel{filtreEtat ? ' pour ce filtre' : ''}.
-            </div>
-          ) : (
-            <div className="rounded-[var(--radius)] border border-line bg-white overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-8"></TableHead>
+          {/* États de chargement */}
+          {isLoading && <p className="py-12 text-center text-muted">Chargement…</p>}
+          {isError && <p className="py-12 text-center text-red">{humanizeError(error)}</p>}
+
+          {/* Table */}
+          {!isLoading && !isError && (
+            <>
+              {items.length === 0 ? (
+                <div className="rounded-md border border-line bg-white py-16 text-center text-muted">
+                  Aucun rappel{filtreEtat ? ' pour ce filtre' : ''}.
+                </div>
+              ) : (
+                <div className="rounded-md border border-line bg-white overflow-hidden">
+                  <Table>
+                    <TableHeader className="bg-bg/60 text-xs text-muted uppercase">
+                      <TableRow>
+                        <TableHead className="w-8"></TableHead>
                     <TableHead>Titre</TableHead>
                     <TableHead>Échéance</TableHead>
                     <TableHead>État</TableHead>
@@ -175,11 +181,13 @@ export function Rappels() {
               </Table>
             </div>
           )}
-          <p className="mt-2 text-right text-xs text-muted">
+          <p className="pt-2 text-right text-xs text-muted">
             {data?.total ?? 0} rappel{(data?.total ?? 0) !== 1 ? 's' : ''}
           </p>
         </>
       )}
+        </CardContent>
+      </Card>
 
       <RappelFormDialog target={formTarget} onClose={() => setFormTarget(null)} />
     </div>

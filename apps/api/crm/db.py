@@ -6,13 +6,19 @@ externe : uniquement le module standard sqlite3.
 
 from __future__ import annotations
 
+import contextlib
+import os
 import shutil
 import sqlite3
 import sys
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 17
+from sqlalchemy.engine import Engine
+from sqlmodel import Session, create_engine
+
+SCHEMA_VERSION = 22
+
 
 
 class SchemaTooNewError(RuntimeError):
@@ -29,6 +35,10 @@ class SchemaTooNewError(RuntimeError):
         super().__init__(
             f"Base en version {disk_version}, application en version {app_version}."
         )
+
+
+class SnapshotError(RuntimeError):
+    """Copie pre-migration impossible : la migration est refusee, base intacte."""
 
 
 def app_dir() -> Path:
@@ -193,17 +203,20 @@ CREATE TABLE IF NOT EXISTS meta (
 -- Evolution PUREMENT ADDITIVE : ces tables n'existaient pas avant ; `documents`
 -- (notes patients) n'est pas touchee. Voir prd_depenses.md / spec_technique_depenses.md.
 CREATE TABLE IF NOT EXISTS prestataires (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    nom          TEXT NOT NULL,
-    prenom       TEXT NOT NULL DEFAULT '',
-    slug_nom     TEXT NOT NULL,
-    slug_prenom  TEXT NOT NULL,
-    email        TEXT,
-    telephone    TEXT,
-    adresse      TEXT,
-    notes        TEXT,
-    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom               TEXT NOT NULL,
+    prenom            TEXT NOT NULL DEFAULT '',
+    contact_firstname TEXT DEFAULT '',
+    contact_lastname  TEXT DEFAULT '',
+    type              TEXT,
+    slug_nom          TEXT NOT NULL,
+    slug_prenom       TEXT NOT NULL,
+    email             TEXT,
+    telephone         TEXT,
+    adresse           TEXT,
+    notes             TEXT,
+    created_at        TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at        TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_prestataires_slug ON prestataires(slug_nom, slug_prenom);
@@ -398,6 +411,47 @@ CREATE TABLE IF NOT EXISTS rappels (
 CREATE INDEX IF NOT EXISTS idx_rappels_patient ON rappels(patient_id);
 CREATE INDEX IF NOT EXISTS idx_rappels_etat ON rappels(etat, echeance);
 CREATE INDEX IF NOT EXISTS idx_rappels_echeance ON rappels(echeance);
+
+CREATE TABLE IF NOT EXISTS prosthetic_orders (
+    id                             INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id                     INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    prestataire_id                 INTEGER NOT NULL REFERENCES prestataires(id) ON DELETE RESTRICT,
+    depense_id                     INTEGER REFERENCES depenses(id) ON DELETE SET NULL,
+    reference                      TEXT,
+    type_workflow                  TEXT NOT NULL DEFAULT 'simple',
+    statut                         TEXT NOT NULL DEFAULT 'ordered',
+    date_empreinte                 TEXT NOT NULL,
+    delai_jours                    INTEGER NOT NULL DEFAULT 7,
+    date_livraison_estimee         TEXT NOT NULL,
+    date_livraison_reelle          TEXT,
+    date_pose                      TEXT,
+    motif_retouche                 TEXT,
+    date_renvoi_labo               TEXT,
+    nature_travail                 TEXT NOT NULL,
+    marque_implant                 TEXT,
+    materiau                       TEXT,
+    teinte                         TEXT,
+    dents                          TEXT,
+    prix_prestataire               REAL NOT NULL DEFAULT 0,
+    lien_3shape                    TEXT,
+    notes                          TEXT,
+    created_at                     TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at                     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_prosthetic_orders_patient ON prosthetic_orders(patient_id);
+CREATE INDEX IF NOT EXISTS idx_prosthetic_orders_prestataire ON prosthetic_orders(prestataire_id);
+CREATE INDEX IF NOT EXISTS idx_prosthetic_orders_statut ON prosthetic_orders(statut);
+
+CREATE TABLE IF NOT EXISTS prosthetic_order_prestations (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id       INTEGER NOT NULL REFERENCES prosthetic_orders(id) ON DELETE CASCADE,
+    prestation_id  INTEGER NOT NULL REFERENCES prestations(id) ON DELETE CASCADE,
+    created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_prosthetic_order_prestations_order ON prosthetic_order_prestations(order_id);
+CREATE INDEX IF NOT EXISTS idx_prosthetic_order_prestations_prestation ON prosthetic_order_prestations(prestation_id);
 """
 
 
@@ -429,17 +483,28 @@ def _snapshot_before_migration(path: Path, disk_version: int | None) -> None:
     Filet de securite quand le schema evolue : si une migration tourne mal, on
     garde l'etat exact d'avant dans `backups/pre-migration/`. Ce dossier n'est
     PAS balaye par `backup._prune` (qui ne regarde que `backups/cabinet-*.db`),
-    donc ces copies survivent a la rotation KEEP=10. Best-effort : ne leve pas.
+    donc ces copies survivent a la rotation KEEP=10.
+
+    Leve `SnapshotError` si la copie echoue : c'est le seul moyen de revenir a la
+    version precedente de l'application, on ne migre donc jamais sans elle.
     """
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    frm = disk_version if disk_version is not None else "x"
+    dest_dir = app_dir() / "backups" / "pre-migration"
+    # PID : deux lancements dans la meme seconde ne se disputent pas la meme copie.
+    dest = dest_dir / f"cabinet-v{frm}-to-v{SCHEMA_VERSION}-{stamp}-{os.getpid()}.db"
     try:
-        dest_dir = app_dir() / "backups" / "pre-migration"
         dest_dir.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        frm = disk_version if disk_version is not None else "x"
-        dest = dest_dir / f"cabinet-v{frm}-to-v{SCHEMA_VERSION}-{stamp}.db"
         shutil.copy2(path, dest)
-    except OSError:
-        pass
+    except OSError as exc:
+        # Une copie tronquee (disque plein) passerait pour une sauvegarde valable.
+        with contextlib.suppress(OSError):
+            dest.unlink()
+        raise SnapshotError(
+            "Copie de sécurité impossible avant la mise à jour de la base "
+            f"({exc.strerror or exc}). Vérifiez l'espace disque et l'accès au dossier "
+            f"{dest_dir}, puis relancez. La base n'a pas été modifiée."
+        ) from exc
 
 
 def connect(db_path: Path | None = None) -> sqlite3.Connection:
@@ -447,7 +512,8 @@ def connect(db_path: Path | None = None) -> sqlite3.Connection:
 
     Avant toute migration : refuse une base plus recente que l'application
     (garde anti-downgrade, leve `SchemaTooNewError`) et, si la base est plus
-    ancienne, en fait une copie etiquetee (filet de securite pre-migration).
+    ancienne, en fait une copie etiquetee (filet de securite pre-migration ; leve
+    `SnapshotError` sans rien migrer si cette copie echoue).
     """
     path = db_path or default_db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -473,6 +539,26 @@ def connect(db_path: Path | None = None) -> sqlite3.Connection:
     _set_version(conn)
     conn.commit()
     return conn
+
+
+def get_engine(db_path: Path | None = None) -> Engine:
+    path = db_path or default_db_path()
+    conn = connect(path)
+    conn.close()
+    url = f"sqlite:///{path.resolve()}"
+    return create_engine(url, connect_args={"check_same_thread": False, "timeout": 5.0})
+
+
+def get_session(db_path: Path | None = None) -> Session:
+    return Session(get_engine(db_path))
+
+
+
+def _table_exists(conn: sqlite3.Connection, table: str) -> bool:
+    row = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name=?", (table,)
+    ).fetchone()
+    return row is not None
 
 
 def _column_exists(conn: sqlite3.Connection, table: str, column: str) -> bool:
@@ -594,11 +680,68 @@ def _migrate(conn: sqlite3.Connection) -> None:
     if not _column_exists(conn, "categories", "whatsapp_message"):
         conn.execute("ALTER TABLE categories ADD COLUMN whatsapp_message TEXT")
 
+    if not _column_exists(conn, "prestataires", "type"):
+        conn.execute("ALTER TABLE prestataires ADD COLUMN type TEXT")
+
+    if not _column_exists(conn, "prestataires", "contact_firstname"):
+        conn.execute("ALTER TABLE prestataires ADD COLUMN contact_firstname TEXT DEFAULT ''")
+
+    if not _column_exists(conn, "prestataires", "contact_lastname"):
+        conn.execute("ALTER TABLE prestataires ADD COLUMN contact_lastname TEXT DEFAULT ''")
+
+    if _meta_get(conn, "prestataires_type_backfill_v19") is None:
+        conn.execute("""
+            UPDATE prestataires SET type = 'prothesiste'
+            WHERE nom LIKE '%LABORATOIRE%'
+               OR nom LIKE '%DIGITAL DENTAL%'
+               OR nom LIKE '%PROSTHODONTIC%'
+        """)
+        conn.execute("""
+            UPDATE prestataires SET type = 'fournisseur'
+            WHERE nom LIKE '%OSSTEM%'
+               OR nom LIKE '%PROMOSCIENCES%'
+               OR nom LIKE '%AL HAYET%'
+               OR nom LIKE '%OCG%'
+               OR (nom LIKE '%DENTAL CONCEPT%' AND (nom LIKE '%implant%' OR nom LIKE '%OS%'))
+        """)
+        conn.execute("""
+            UPDATE prestataires SET type = 'maintenance'
+            WHERE nom LIKE '%DENTAL CONCEPT%' AND nom LIKE '%SAV%'
+        """)
+        conn.execute("""
+            UPDATE prestataires SET type = 'autre'
+            WHERE nom LIKE '%BANQUE%'
+               OR nom LIKE '%INVESTISSEMENT%'
+               OR nom LIKE '%ENDODONTISTE%'
+               OR nom LIKE '%ASSISTANTE%'
+               OR nom LIKE '%NETTOYAGE%'
+               OR nom = 'M'
+        """)
+        _meta_set(conn, "prestataires_type_backfill_v19")
+
     # v17 : table des rappels datés (alertes internes + messages patients WhatsApp).
     # La table est entièrement créée par _SCHEMA (CREATE TABLE IF NOT EXISTS).
     # Le bump SCHEMA_VERSION 16 -> 17 déclenche le snapshot pré-migration dans
     # connect() pour toute base ouverte en v16.
     # Aucune colonne/table existante modifiée (migration purement additive).
+
+    # v20 : renommage technique en anglais commandes_empreintes -> prosthetic_orders + référence lisible
+    if _table_exists(conn, "commandes_empreintes") and not _table_exists(conn, "prosthetic_orders"):
+        conn.execute("ALTER TABLE commandes_empreintes RENAME TO prosthetic_orders")
+
+    if not _column_exists(conn, "prosthetic_orders", "reference"):
+        conn.execute("ALTER TABLE prosthetic_orders ADD COLUMN reference TEXT")
+        conn.execute("UPDATE prosthetic_orders SET reference = 'EMP-' || printf('%04d', id) WHERE reference IS NULL OR reference = ''")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_prosthetic_orders_reference ON prosthetic_orders(reference)")
+
+    # v22 : passage des valeurs de statut en anglais (rule English naming DB)
+    conn.execute("UPDATE prosthetic_orders SET statut = 'ordered' WHERE statut = 'commandee'")
+    conn.execute("UPDATE prosthetic_orders SET statut = 'armature_fitted' WHERE statut = 'essayage_armature'")
+    conn.execute("UPDATE prosthetic_orders SET statut = 'biscuit_fitted' WHERE statut = 'essayage_biscuit'")
+    conn.execute("UPDATE prosthetic_orders SET statut = 'in_retouch' WHERE statut = 'en_retouche'")
+    conn.execute("UPDATE prosthetic_orders SET statut = 'delivered' WHERE statut = 'livree'")
+    conn.execute("UPDATE prosthetic_orders SET statut = 'fitted' WHERE statut = 'posee'")
+    conn.execute("UPDATE prosthetic_orders SET statut = 'cancelled' WHERE statut = 'annulee'")
 
 
 def _set_version(conn: sqlite3.Connection) -> None:

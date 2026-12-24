@@ -1,6 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import logoMark from '@/assets/logo_mark.png';
-import { useHealth } from '@/hooks/queries';
+import { useHealth, useFeatureSettings } from '@/hooks/queries';
 import {
   LayoutDashboard,
   Users,
@@ -9,6 +9,7 @@ import {
   Truck,
   Settings,
   Keyboard,
+  ClipboardList,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -18,28 +19,33 @@ import { RappelsBell } from '@/components/RappelsBell';
 
 type NavItem = { to: string; label: string; icon: LucideIcon; enabled: boolean };
 
-// Reprend la navigation (et l'ordre) de l'app Flet : Tableau, Patients,
-// Prestataires, Finances, Travaux, Paramétrage. Chaque entrée reçoit le
-// raccourci `Alt+<rang>` (Alt+1 = premier item, etc.), reconnu via `event.code`
-// (Digit1…) donc utilisable sans `Maj` sur clavier AZERTY.
-const ITEMS: NavItem[] = [
+const BASE_ITEMS: NavItem[] = [
   { to: '/tableau-de-bord', label: 'Tableau de bord', icon: LayoutDashboard, enabled: true },
   { to: '/patients', label: 'Patients', icon: Users, enabled: true },
   { to: '/prestataires', label: 'Prestataires', icon: Truck, enabled: true },
   { to: '/finances', label: 'Finances', icon: Wallet, enabled: true },
   { to: '/travaux', label: 'Travaux', icon: Briefcase, enabled: true },
-  { to: '/parametrage', label: 'Paramétrage', icon: Settings, enabled: true },
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const { openHelp } = useShortcutsContext();
   const { data: health } = useHealth();
+  const { data: featureSettings } = useFeatureSettings();
   const versionStr = health?.version ? `v${health.version}` : 'v1.0.0';
 
-  // Navigation globale : Alt+1 … Alt+6 vers chaque section.
+  const commandesEmpreintesEnabled = featureSettings?.commandes_empreintes_enabled ?? false;
+
+  const items: NavItem[] = [
+    ...BASE_ITEMS,
+    ...(commandesEmpreintesEnabled
+      ? [{ to: '/commandes-empreintes', label: 'Carnet de Commandes', icon: ClipboardList, enabled: true }]
+      : []),
+    { to: '/parametrage', label: 'Paramétrage', icon: Settings, enabled: true },
+  ];
+
   useShortcut(
-    ITEMS.filter((it) => it.enabled).map((it, i) => ({
+    items.filter((it) => it.enabled).map((it, i) => ({
       keys: `alt+${i + 1}`,
       description: it.label,
       group: 'Navigation',
@@ -84,7 +90,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div className="flex flex-1 flex-col gap-1 px-2">
-          {ITEMS.map((item, i) => {
+          {items.map((item, i) => {
             const Icon = item.icon;
             if (!item.enabled) {
               return (

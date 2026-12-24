@@ -61,6 +61,8 @@ import { useBatch, useJobs, type JobFilter } from '@/hooks/jobs';
 import type { DocumentRow, Patient, DocumentT } from '@/api/types';
 import { SendWhatsAppDialog } from '@/components/dialogs/SendWhatsAppDialog';
 
+import { Card, CardContent } from '@/components/ui/card';
+
 /**
  * Écran Travaux : reprend l'écran « Documents/Travaux » de l'app Flet avec deux
  * onglets — la liste plate des documents (avec actions unitaires et traitements
@@ -68,26 +70,30 @@ import { SendWhatsAppDialog } from '@/components/dialogs/SendWhatsAppDialog';
  */
 export function Travaux() {
   return (
-    <div className="mx-auto max-w-6xl p-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Travaux</h1>
-        <p className="mt-1 text-sm text-muted">Documents générés et jobs de traitement par lot.</p>
-      </header>
+    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Gestion des Travaux & Documents</h1>
+          <p className="mt-1 text-sm text-muted">
+            Suivi des documents générés, devis, ordonnances et file d'attente des travaux par lot.
+          </p>
+        </div>
+      </div>
 
-      <Tabs defaultValue="documents">
+      <Tabs defaultValue="documents" className="flex flex-col gap-4">
         <TabsList>
           <TabsTrigger value="documents">
             <FileText className="size-4" /> Documents
           </TabsTrigger>
           <TabsTrigger value="jobs">
-            <Hammer className="size-4" /> Travaux
+            <Hammer className="size-4" /> Travaux par lot
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="documents">
+        <TabsContent value="documents" className="mt-0">
           <DocumentsTab />
         </TabsContent>
-        <TabsContent value="jobs">
+        <TabsContent value="jobs" className="mt-0">
           <JobsTab />
         </TabsContent>
       </Tabs>
@@ -249,10 +255,11 @@ function DocumentsTab() {
   const colSpan = selectable ? 5 : 4;
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted">
-        Toutes les lignes de documents. Cliquez le nom du patient pour ouvrir sa fiche.
-      </p>
+    <Card className="border-line bg-white shadow-xs">
+      <CardContent className="p-4 space-y-4">
+        <p className="text-sm text-muted">
+          Toutes les lignes de documents. Cliquez le nom du patient pour ouvrir sa fiche.
+        </p>
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-48 flex-1">
@@ -397,7 +404,8 @@ function DocumentsTab() {
           setWaMeSelectDoc(null);
         }}
       />
-    </div>
+        </CardContent>
+      </Card>
   );
 }
 
@@ -571,70 +579,74 @@ function JobsTab() {
   const items = q.data?.items ?? [];
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted">
-        {
-          "Jobs de génération et d'envoi par lot. Cliquez un job pour voir le détail (ligne par patient)."
-        }
-      </p>
+    <Card className="border-line bg-white shadow-xs">
+      <CardContent className="p-4 space-y-4">
+        <p className="text-sm text-muted">
+          {
+            "Jobs de génération et d'envoi par lot. Cliquez un job pour voir le détail (ligne par patient)."
+          }
+        </p>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <DateRangeFilter
-          from={range.from}
-          to={range.to}
-          onChange={(r) => {
-            setRange(r);
-            setPage(0);
-          }}
-        />
-      </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <DateRangeFilter
+            from={range.from}
+            to={range.to}
+            onChange={(r) => {
+              setRange(r);
+              setPage(0);
+            }}
+          />
+        </div>
 
-      {q.isError && <p className="text-sm text-red">{humanizeError(q.error)}</p>}
+        {q.isError && <p className="text-sm text-red">{humanizeError(q.error)}</p>}
 
-      <div className="space-y-2">
-        {items.map((job) => {
-          const st = jobStatut(job.statut);
-          const isGen = job.kind === 'generation';
-          const JobIcon = isGen ? Hammer : Mail;
-          const pct = job.total > 0 ? Math.round((job.done / job.total) * 100) : 0;
-          return (
-            <button
-              key={job.id}
-              type="button"
-              onClick={() => navigate(`/travaux/jobs/${job.id}`)}
-              className="flex w-full items-center gap-4 rounded-[var(--radius)] border border-line bg-white px-4 py-3 text-left transition-colors hover:bg-bg/60"
-            >
-              <JobIcon className="size-6 shrink-0 text-navy" />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate font-semibold text-ink">
-                    #{job.id} · {isGen ? 'Génération' : 'Envoi email'} — {humanize(job.doc_type)}
-                  </span>
-                  <Badge variant={st.variant}>{st.label}</Badge>
+        <div className="space-y-2">
+          {items.map((job) => {
+            const st = jobStatut(job.statut);
+            const isGen = job.kind === 'generation';
+            const JobIcon = isGen ? Hammer : Mail;
+            const pct = job.total > 0 ? Math.round((job.done / job.total) * 100) : 0;
+            return (
+              <button
+                key={job.id}
+                type="button"
+                onClick={() => navigate(`/travaux/jobs/${job.id}`)}
+                className="flex w-full items-center gap-4 rounded-md border border-line bg-white px-4 py-3 text-left transition-colors hover:bg-bg/60"
+              >
+                <JobIcon className="size-6 shrink-0 text-navy" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate font-semibold text-ink">
+                      #{job.id} · {isGen ? 'Génération' : 'Envoi email'} — {humanize(job.doc_type)}
+                    </span>
+                    <Badge variant={st.variant}>{st.label}</Badge>
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted">
+                    {job.done}/{job.total} traité(s) · {job.ok} ok · {job.skipped} ignoré(s) ·{' '}
+                    {job.errors} erreur(s)
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-line">
+                    <div className="h-full rounded-full bg-navy" style={{ width: `${pct}%` }} />
+                  </div>
                 </div>
-                <div className="mt-0.5 text-xs text-muted">
-                  {job.done}/{job.total} traité(s) · {job.ok} ok · {job.skipped} ignoré(s) ·{' '}
-                  {job.errors} erreur(s)
+                <div className="flex shrink-0 items-center gap-2 text-xs text-muted">
+                  <span>{isoToFrDateTime(job.created_at)}</span>
+                  <ChevronRight className="size-4" />
                 </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-line">
-                  <div className="h-full rounded-full bg-navy" style={{ width: `${pct}%` }} />
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-2 text-xs text-muted">
-                <span>{isoToFrDateTime(job.created_at)}</span>
-                <ChevronRight className="size-4" />
-              </div>
-            </button>
-          );
-        })}
-        {!q.isLoading && items.length === 0 && (
-          <p className="rounded-[var(--radius)] border border-line bg-white py-6 text-center text-sm text-muted">
-            Aucun job.
-          </p>
-        )}
-      </div>
+              </button>
+            );
+          })}
+          {!q.isLoading && items.length === 0 && (
+            <p className="rounded-md border border-line bg-white py-6 text-center text-sm text-muted">
+              Aucun job trouvé.
+            </p>
+          )}
+        </div>
 
-      <Pagination total={q.data?.total ?? 0} page={page} onPage={setPage} />
-    </div>
+        <div className="pt-2">
+          <Pagination total={q.data?.total ?? 0} page={page} onPage={setPage} />
+        </div>
+      </CardContent>
+    </Card>
   );
 }

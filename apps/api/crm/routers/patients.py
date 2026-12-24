@@ -6,12 +6,14 @@ Reutilise `crm/repo.py` sans le modifier. Les dates transitent en **ISO**
 
 from __future__ import annotations
 
+import os
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from crm import repo, server as core
+from crm import export_patients, repo, server as core
 
 router = APIRouter(prefix="/api", tags=["patients"])
 
@@ -62,6 +64,16 @@ class PatientIn(BaseModel):
 class PatientListOut(BaseModel):
     items: list[PatientOut]
     total: int
+
+
+class PatientExportIn(BaseModel):
+    search: str = ""
+    filtre: str = "tous"
+
+
+class PatientExportOut(BaseModel):
+    path: str
+    count: int
 
 
 class SoldeOut(BaseModel):
@@ -153,6 +165,36 @@ def patients_list(
         )
         total = repo.count_patients(conn, search=search, filtre=filtre)
     return PatientListOut(items=[patient_out(p) for p in items], total=total)
+
+
+@router.post("/patients/export", response_model=PatientExportOut)
+def patients_export(body: PatientExportIn) -> PatientExportOut:
+    """Exporte la liste filtree en .xlsx sur le poste, puis ouvre le fichier
+    (meme modele « cote serveur » que l'export du referentiel d'actes)."""
+    stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    path = core.app_dir() / "exports" / f"patients_{stamp}.xlsx"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with core.db() as conn:
+            count = export_patients.export_patients(
+                path, conn, search=body.search, filtre=body.filtre
+            )
+    except RuntimeError as exc:
+        raise core.ApiError(core.ERR_XLSX, str(exc), status=400)
+    except OSError as exc:
+        raise core.ApiError(
+            core.ERR_XLSX,
+            f"Impossible d'écrire le fichier d'export : {exc}",
+            status=400,
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise core._err_from_engine(exc)
+    try:  # best-effort : le fichier est ecrit meme si Excel ne s'ouvre pas
+        if os.name == "nt":
+            os.startfile(str(path))  # type: ignore[attr-defined]
+    except Exception:  # noqa: BLE001
+        pass
+    return PatientExportOut(path=str(path), count=count)
 
 
 @router.get("/patients/{patient_id}", response_model=PatientDetailOut)

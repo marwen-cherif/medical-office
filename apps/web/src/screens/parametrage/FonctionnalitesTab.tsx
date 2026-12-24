@@ -14,14 +14,17 @@ export function FonctionnalitesTab() {
 
   const [whatsappApiEnabled, setWhatsappApiEnabled] = useState(false);
   const [emailingEnabled, setEmailingEnabled] = useState(true);
+  const [commandesEmpreintesEnabled, setCommandesEmpreintesEnabled] = useState(false);
 
   useEffect(() => {
     if (!settings.data) return;
     const wa = settings.data.whatsapp_api_enabled || false;
     const em = settings.data.emailing_enabled ?? true;
+    const ce = settings.data.commandes_empreintes_enabled || false;
     Promise.resolve().then(() => {
       setWhatsappApiEnabled(wa);
       setEmailingEnabled(em);
+      setCommandesEmpreintesEnabled(ce);
     });
   }, [settings.data]);
 
@@ -30,6 +33,7 @@ export function FonctionnalitesTab() {
       {
         whatsapp_api_enabled: whatsappApiEnabled,
         emailing_enabled: emailingEnabled,
+        commandes_empreintes_enabled: commandesEmpreintesEnabled,
       },
       {
         onSuccess: () => toast.success('Fonctionnalités mises à jour.'),
@@ -87,6 +91,27 @@ export function FonctionnalitesTab() {
                 <p className="text-sm text-muted-foreground leading-relaxed mt-1">
                   {
                     "Permet d'envoyer des documents par email via Mailjet et de gérer des modèles d'email personnalisés."
+                  }
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start space-x-3 p-4 rounded-lg border bg-muted/20">
+              <Checkbox
+                id="feature-commandes-empreintes"
+                checked={commandesEmpreintesEnabled}
+                onCheckedChange={(c) => setCommandesEmpreintesEnabled(!!c)}
+              />
+              <div className="grid gap-1.5 leading-none">
+                <Label
+                  htmlFor="feature-commandes-empreintes"
+                  className="font-semibold cursor-pointer whitespace-normal leading-snug"
+                >
+                  Carnet de Commandes d'Empreintes & Prothèses
+                </Label>
+                <p className="text-sm text-muted-foreground leading-relaxed mt-1">
+                  {
+                    "Permet d'enregistrer et de suivre les empreintes dentaires, les essayages, les retouches prothétiques et les performances des laboratoires prestataires."
                   }
                 </p>
               </div>

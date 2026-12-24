@@ -98,6 +98,41 @@ This pipeline automatically:
 
 ---
 
+## Publishing a Version
+
+Installed apps update themselves from the latest **published** GitHub release. Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which tests, builds, signs and creates a **draft** release. Nothing reaches users until you publish it.
+
+1. Bump `version` in `apps/web/package.json`, commit and push. CI builds what is pushed, not your working folder.
+2. Tag with exactly `v` + that version, and push the full ref (branches here use the same names):
+
+   ```bash
+   git tag v1.4.6
+   git push origin refs/tags/v1.4.6
+   ```
+
+3. Install the draft's `setup.exe` on a test machine against a **copy of a production `cabinet.db`** (Windows + Word). Check that patients, documents and payments load and that a document renders. Migrations are one-way: users cannot go back to an older version.
+4. Click **Publish release** on GitHub.
+
+**Pulling a bad version:** tick *Set as a pre-release* on it to stop the rollout, then publish a fix with a higher version. Machines already updated need the fix.
+
+Do not publish an installer built with `pnpm run build`: it is altered after the build by `scripts/sign-installer.js` and has no update signature.
+
+### One-time setup: the update signing key
+
+Generate the key outside the repository, with a password:
+
+```powershell
+pnpm --filter cabinet-crm-ui tauri signer generate -w "$HOME\.tauri\cabinet-crm.key"
+```
+
+- Copy the content of `cabinet-crm.key.pub` into `plugins.updater.pubkey` in `apps/web/src-tauri/tauri.conf.json`, and commit it.
+- Create the GitHub Actions secrets `TAURI_SIGNING_PRIVATE_KEY` (content of `cabinet-crm.key`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- Keep an offline copy of the key and its password. **If they are lost, installed apps can no longer be updated** and must be reinstalled by hand.
+
+These are the only secrets CI needs. Never add Mailjet, WhatsApp or AI keys: the installer is public. They stay in each machine's `config.ini`.
+
+---
+
 ## Utility Scripts
 
 - **`reset.bat`** (Root): Cleans the local database and deletes generated outputs. It will ask for confirmation (type `SUPPRIMER` to confirm). To run non-interactively: `python -m crm.reset --yes` (run with PYTHONPATH set to `apps/api/`).

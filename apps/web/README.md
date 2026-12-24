@@ -95,9 +95,16 @@ reste indépendant.
 
 ```powershell
 # Depuis la racine du projet (dump de l'OpenAPI sans lancer le serveur)
-python -c "import json; from crm.server import app; json.dump(app.openapi(), open('ui/openapi.json','w'), ensure_ascii=False)"
-cd ui && npm run gen:api
+cd apps/api
+python -c "import json; from crm.server import app; open('../web/openapi.json','w',encoding='utf-8',newline='\n').write(json.dumps(app.openapi(),ensure_ascii=False))"
+cd ../web
+pnpm exec prettier --write openapi.json
+pnpm gen:api
+pnpm exec prettier --write src/api/schema.d.ts
+pnpm typecheck
 ```
+
+`openapi.json` et `src/api/schema.d.ts` sont générés : ne pas les modifier à la main.
 
 ## Build de l'exécutable (Windows + Word)
 

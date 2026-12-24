@@ -21,6 +21,13 @@ router = APIRouter(prefix="/api", tags=["clinical"])
 # --- Modeles ------------------------------------------------------------------
 
 
+class ProstheticOrderSummary(BaseModel):
+    order_id: int
+    order_reference: str
+    order_status: str
+    prix_prestataire: float = 0.0
+
+
 class PrestationOut(BaseModel):
     id: int
     patient_id: int
@@ -35,6 +42,7 @@ class PrestationOut(BaseModel):
     date_acte: Optional[str] = None
     dents: Optional[str] = None
     note: Optional[str] = None
+    prosthetic_orders: list[ProstheticOrderSummary] = []
 
 
 class TotauxOut(BaseModel):
@@ -159,7 +167,11 @@ class EncaisserIn(BaseModel):
 # --- Serialisation ------------------------------------------------------------
 
 
-def prestation_out(p: repo.Prestation) -> PrestationOut:
+def prestation_out(p: repo.Prestation, conn: Optional[Any] = None) -> PrestationOut:
+    prosthetic_orders = []
+    if conn is not None and p.id is not None:
+        orders = repo.get_orders_for_prestation(conn, p.id)
+        prosthetic_orders = [ProstheticOrderSummary(**o) for o in orders]
     return PrestationOut(
         id=p.id,
         patient_id=p.patient_id,
@@ -174,6 +186,7 @@ def prestation_out(p: repo.Prestation) -> PrestationOut:
         date_acte=p.date_acte,
         dents=p.dents,
         note=p.note,
+        prosthetic_orders=prosthetic_orders,
     )
 
 
@@ -223,13 +236,13 @@ def patient_clinical(patient_id: int) -> ClinicalOut:
                 PlanGroupOut(
                     plan=plan_out(pl),
                     totaux=TotauxOut(du=du, encaisse=enc, reste=reste),
-                    prestations=[prestation_out(x) for x in pres],
+                    prestations=[prestation_out(x, conn) for x in pres],
                 )
             )
         a_regler = repo.list_prestations_a_regler(conn, patient_id)
     return ClinicalOut(
         notes_en_attente=[paiement_out(pa) for pa in notes],
-        isoles=[prestation_out(x) for x in isoles],
+        isoles=[prestation_out(x, conn) for x in isoles],
         plans=groups,
         total_a_regler=sum(pr.reste for pr in a_regler),
     )
@@ -381,7 +394,7 @@ def prestation_create(patient_id: int, body: PrestationIn) -> PrestationOut:
                 {"prestation_id": pres.id, "libelle": pres.libelle},
                 patient_id=patient_id,
             )
-        return prestation_out(pres)
+            return prestation_out(pres, conn)
     except Exception as exc:  # noqa: BLE001
         raise core._err_from_engine(exc)
 
@@ -415,7 +428,7 @@ def prestation_update(prestation_id: int, body: PrestationIn) -> PrestationOut:
                 patient_id=existing.patient_id,
             )
             pres = repo.get_prestation(conn, prestation_id)
-        return prestation_out(pres)
+            return prestation_out(pres, conn)
     except core.ApiError:
         raise
     except Exception as exc:  # noqa: BLE001
@@ -475,7 +488,7 @@ def prestation_reglement(prestation_id: int, body: ReglementIn) -> PrestationOut
                 },
                 patient_id=existing.patient_id,
             )
-        return prestation_out(pres)
+            return prestation_out(pres, conn)
     except core.ApiError:
         raise
     except Exception as exc:  # noqa: BLE001
