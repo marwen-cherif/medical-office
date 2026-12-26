@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import configparser
 import logging
+import os
 import re
 import shutil
 from pathlib import Path
@@ -101,8 +102,13 @@ def migrate(config_path: Path, default_path: Path) -> None:
             parser.write(temp_io)
             content.append(temp_io.getvalue())
 
-            with open(config_path, "w", encoding="utf-8") as f:
-                f.write("".join(content))
+            # En une fois : une ecriture interrompue viderait les cles d'API.
+            tmp = config_path.with_name("config.ini.tmp")
+            try:
+                tmp.write_text("".join(content), encoding="utf-8")
+                os.replace(tmp, config_path)
+            finally:
+                tmp.unlink(missing_ok=True)
 
             if disk_version < CONFIG_VERSION:
                 logger.info("Migration de config.ini réussie de v%s vers v%s", disk_version, CONFIG_VERSION)

@@ -100,3 +100,22 @@ def test_migrate_downgrade_prevention(tmp_path: Path):
 
     with pytest.raises(ConfigTooNewError):
         migrate(config_path, default_path)
+
+
+def test_ecriture_interrompue_garde_les_cles(tmp_path: Path, monkeypatch):
+    config_path = tmp_path / "config.ini"
+    default_path = tmp_path / "config.default.ini"
+    original = f"; config_version = {CONFIG_VERSION}\n[mailjet]\napi_key = fictive\n"
+    config_path.write_text(original, encoding="utf-8")
+    default_path.write_text("[mailjet]\napi_key =\nnew_key = 1\n", encoding="utf-8")
+
+    def disk_full(self, data, **kwargs):
+        with open(self, "w", encoding="utf-8") as f:
+            f.write(data[:10])
+        raise OSError("disque plein")
+
+    monkeypatch.setattr(Path, "write_text", disk_full)
+    migrate(config_path, default_path)
+
+    assert config_path.read_text(encoding="utf-8") == original
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["config.default.ini", "config.ini"]

@@ -1,9 +1,10 @@
+import sqlite3
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 import pytest
 
 from crm import repo, service
-from crm.db import SchemaTooNewError
+from crm.db import SchemaTooNewError, _read_schema_version, connect
 
 
 def test_xml_escape():
@@ -116,3 +117,20 @@ def test_run(test_db):
 def test_setup_logging(tmp_path):
     with patch("crm.db.default_db_path", return_value=tmp_path / "cabinet.db"):
         service._setup_logging()
+
+
+@pytest.mark.parametrize("version", [None, "16"], ids=["absente", "ancienne"])
+def test_run_once_ne_cree_ni_ne_migre_la_base(tmp_path, version):
+    base = tmp_path / "data" / "cabinet.db"
+    if version:
+        connect(base).close()
+        conn = sqlite3.connect(base)
+        conn.execute("UPDATE meta SET value = ? WHERE key = 'schema_version'", (version,))
+        conn.commit()
+        conn.close()
+
+    assert service.run_once(base) == (1, [])
+
+    assert base.exists() is (version is not None)
+    if version:
+        assert _read_schema_version(base) == int(version)

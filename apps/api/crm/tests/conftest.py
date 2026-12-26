@@ -56,6 +56,8 @@ def test_db(monkeypatch):
             test_db_path.unlink()
         except OSError:
             pass
+    # Base absente + sauvegardes d'un test precedent = demarrage refuse.
+    shutil.rmtree(APP_DIR / "backups", ignore_errors=True)
 
     conn = connect(test_db_path)
 

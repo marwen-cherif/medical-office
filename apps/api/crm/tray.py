@@ -143,7 +143,9 @@ class _SchedulerLoop(threading.Thread):
             from . import repo
             from .db import default_db_path
 
-            conn = sqlite3.connect(str(default_db_path()))
+            # Lecture seule : sinon SQLite cree un fichier vide si la base est absente.
+            conn = sqlite3.connect(f"{default_db_path().as_uri()}?mode=ro", uri=True)
+            conn.row_factory = sqlite3.Row  # attendu par repo.get_setting
             try:
                 raw = repo.get_setting(conn, "rappels_scheduler_interval")
             finally:

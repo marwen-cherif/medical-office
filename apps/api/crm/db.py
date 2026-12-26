@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import contextlib
 import os
-import shutil
 import sqlite3
 import sys
 from datetime import datetime
@@ -39,6 +38,14 @@ class SchemaTooNewError(RuntimeError):
 
 class SnapshotError(RuntimeError):
     """Copie pre-migration impossible : la migration est refusee, base intacte."""
+
+
+class MigrationError(RuntimeError):
+    """Migration annulee en entier : la base est restee telle qu'avant."""
+
+
+class DatabaseMissingError(RuntimeError):
+    """Base absente alors que des sauvegardes existent : ne pas en creer une vide."""
 
 
 def app_dir() -> Path:
@@ -492,18 +499,59 @@ def _read_schema_version(path: Path) -> int | None:
     """
     if not path.exists():
         return None
-    ro: sqlite3.Connection | None = None
-    try:
-        ro = sqlite3.connect(path)
+    # Une base verrouillee ou illisible leve : la prendre pour une base sans version
+    # contournerait la garde anti-downgrade.
+    with contextlib.closing(sqlite3.connect(path)) as ro:
+        if not _table_exists(ro, "meta"):
+            return None
         row = ro.execute(
             "SELECT value FROM meta WHERE key = 'schema_version'"
         ).fetchone()
-        return int(row[0]) if row and row[0] is not None else None
-    except (sqlite3.Error, TypeError, ValueError):
+    try:
+        return int(row[0]) if row else None
+    except (TypeError, ValueError):
         return None
-    finally:
-        if ro is not None:
-            ro.close()
+
+
+def is_blank(path: Path) -> bool:
+    """Vrai si la base n'existe pas, ou n'est qu'un fichier vide cree par SQLite."""
+    return not path.exists() or path.stat().st_size == 0
+
+
+def copy_database(src: Path, dest: Path) -> None:
+    """Copie coherente d'une base, meme en cours d'ecriture ou apres un arret brutal.
+
+    Une copie de fichier oublierait le journal SQLite et bloquerait les ecritures des
+    autres process.
+    """
+    if dest.exists():
+        raise FileExistsError(f"Copie déjà présente : {dest}")
+    try:
+        with contextlib.closing(sqlite3.connect(src)) as conn:
+            conn.execute("VACUUM INTO ?", (str(dest),))
+    except BaseException:
+        # Une copie tronquee (disque plein) passerait pour une sauvegarde valable.
+        with contextlib.suppress(OSError):
+            dest.unlink()
+        raise
+
+
+def _refuse_blank_database(path: Path) -> None:
+    """Leve si la base de l'application a disparu alors qu'il en reste des copies.
+
+    Une base vide passerait pour une perte de donnees, et ses sauvegardes
+    chasseraient les bonnes au fil des demarrages.
+    """
+    backups = app_dir() / "backups"
+    if path != default_db_path() or not is_blank(path):
+        return
+    if next(backups.rglob("cabinet-*.db"), None) is not None:
+        raise DatabaseMissingError(
+            f"La base de données est introuvable :\n{path}\n\n"
+            f"Des sauvegardes existent dans :\n{backups}\n\n"
+            "Remettez le fichier à sa place, ou copiez-y la sauvegarde la plus récente "
+            "en la renommant cabinet.db, puis relancez l'application."
+        )
 
 
 def _snapshot_before_migration(path: Path, disk_version: int | None) -> None:
@@ -517,21 +565,19 @@ def _snapshot_before_migration(path: Path, disk_version: int | None) -> None:
     Leve `SnapshotError` si la copie echoue : c'est le seul moyen de revenir a la
     version precedente de l'application, on ne migre donc jamais sans elle.
     """
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    # Microsecondes : deux essais dans la meme seconde n'ont pas le meme nom.
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     frm = disk_version if disk_version is not None else "x"
     dest_dir = app_dir() / "backups" / "pre-migration"
     # PID : deux lancements dans la meme seconde ne se disputent pas la meme copie.
     dest = dest_dir / f"cabinet-v{frm}-to-v{SCHEMA_VERSION}-{stamp}-{os.getpid()}.db"
     try:
         dest_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(path, dest)
-    except OSError as exc:
-        # Une copie tronquee (disque plein) passerait pour une sauvegarde valable.
-        with contextlib.suppress(OSError):
-            dest.unlink()
+        copy_database(path, dest)
+    except (OSError, sqlite3.Error) as exc:
         raise SnapshotError(
             "Copie de sécurité impossible avant la mise à jour de la base "
-            f"({exc.strerror or exc}). Vérifiez l'espace disque et l'accès au dossier "
+            f"({exc}). Vérifiez l'espace disque et l'accès au dossier "
             f"{dest_dir}, puis relancez. La base n'a pas été modifiée."
         ) from exc
 
@@ -543,8 +589,11 @@ def connect(db_path: Path | None = None) -> sqlite3.Connection:
     (garde anti-downgrade, leve `SchemaTooNewError`) et, si la base est plus
     ancienne, en fait une copie etiquetee (filet de securite pre-migration ; leve
     `SnapshotError` sans rien migrer si cette copie echoue).
+
+    La migration s'applique en entier ou pas du tout (leve `MigrationError`).
     """
     path = db_path or default_db_path()
+    _refuse_blank_database(path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
     disk_version = _read_schema_version(path)
@@ -559,15 +608,47 @@ def connect(db_path: Path | None = None) -> sqlite3.Connection:
     # travail a la fois) et par les dialogues modaux pendant ces operations.
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
     # Un job tourne en arriere-plan pendant que l'UI reste navigable : laisser
     # SQLite reessayer brievement en cas de verrou plutot que d'echouer aussitot.
     conn.execute("PRAGMA busy_timeout = 5000")
-    conn.executescript(_SCHEMA)
+    if disk_version != SCHEMA_VERSION:
+        try:
+            _apply_schema(conn)
+        except Exception as exc:
+            conn.rollback()
+            conn.close()
+            raise MigrationError(
+                "La mise à jour de la base a échoué et a été annulée. Vos données "
+                f"n'ont pas été modifiées. Détail : {exc}"
+            ) from exc
+    # Apres la migration seulement : reconstruire une table viderait sinon, par
+    # ON DELETE CASCADE, toutes celles qui en dependent. Sans effet en transaction.
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def _apply_schema(conn: sqlite3.Connection) -> None:
+    """Schema, migrations et numero de version dans une seule transaction."""
+    # BEGIN dans le script : `executescript` valide toute transaction deja ouverte.
+    conn.executescript("BEGIN IMMEDIATE;" + _SCHEMA)
+    before = _row_counts(conn)
     _migrate(conn)
+    after = _row_counts(conn)
+    lost = [table for table, rows in before.items() if after.get(table, 0) < rows]
+    if lost:
+        raise ValueError(f"des lignes auraient disparu ({', '.join(lost)}).")
     _set_version(conn)
     conn.commit()
-    return conn
+
+
+def _row_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    tables = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+    ).fetchall()
+    return {
+        name: conn.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0]
+        for (name,) in tables
+    }
 
 
 def get_engine(db_path: Path | None = None) -> Engine:
@@ -609,7 +690,12 @@ def _meta_set(conn: sqlite3.Connection, key: str, value: str = "1") -> None:
 
 
 def _migrate(conn: sqlite3.Connection) -> None:
-    """Migrations idempotentes pour les bases existantes (executescript ne fait pas d'ALTER)."""
+    """Migrations idempotentes pour les bases existantes (executescript ne fait pas d'ALTER).
+
+    Tourne dans la transaction de `_apply_schema` : ni `commit`, ni `executescript`
+    (qui valide). `_SCHEMA` est deja passe : le nouveau nom d'une table renommee existe
+    donc deja, vide.
+    """
     # v2 : valeurs de variables saisies, stockees en JSON sur chaque document.
     if not _column_exists(conn, "documents", "variables"):
         conn.execute("ALTER TABLE documents ADD COLUMN variables TEXT")

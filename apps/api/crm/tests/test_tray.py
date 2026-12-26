@@ -12,7 +12,7 @@ from unittest import mock
 
 import pytest
 
-from crm import tray
+from crm import db, repo, tray
 
 
 # -----------------------------------------------------------------------------
@@ -130,3 +130,17 @@ def test_scheduler_loop_respects_stop_during_sleep(monkeypatch):
     assert not loop.is_alive()
     # Doit s'arrêter en ~0.3s, pas après 600 min de sleep.
     assert elapsed < 5
+
+
+def test_interval_ne_cree_pas_de_base(tmp_path, monkeypatch):
+    base = tmp_path / "Dossier é #1" / "cabinet.db"
+    base.parent.mkdir()
+    monkeypatch.setattr("crm.db.default_db_path", lambda: base)
+
+    assert tray._SchedulerLoop()._current_interval() == 15
+    assert not base.exists()
+
+    conn = db.connect(base)
+    repo.set_setting(conn, "rappels_scheduler_interval", "7")
+    conn.close()
+    assert tray._SchedulerLoop()._current_interval() == 7

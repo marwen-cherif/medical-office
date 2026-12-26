@@ -37,7 +37,13 @@ from pathlib import Path
 
 from . import rappels as rappels_logic
 from . import repo
-from .db import SchemaTooNewError, connect
+from .db import (
+    SCHEMA_VERSION,
+    SchemaTooNewError,
+    _read_schema_version,
+    connect,
+    default_db_path,
+)
 
 _log = logging.getLogger("crm.service")
 
@@ -360,6 +366,11 @@ def run_once(db_path: Path | None = None) -> tuple[int, list]:
     _log.info("Cycle rappels — démarrage.")
 
     try:
+        # Seule l'application cree ou migre la base : elle peut afficher un echec.
+        version = _read_schema_version(db_path or default_db_path())
+        if version is None or version < SCHEMA_VERSION:
+            _log.warning("Base absente ou à mettre à jour : ouvrez l'application.")
+            return 1, []
         conn = connect(db_path)
     except SchemaTooNewError as exc:
         _log.error("Base trop récente pour cette version de l'application : %s", exc)

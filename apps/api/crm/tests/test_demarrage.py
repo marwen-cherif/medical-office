@@ -68,8 +68,33 @@ def test_migration_garde_une_copie_de_la_base_d_origine(dossier):
     assert db._read_schema_version(base) == db.SCHEMA_VERSION
 
 
-def test_echec_de_demarrage_affiche_un_message(dossier, monkeypatch, capsys, caplog):
+def _base_trop_recente(dossier, monkeypatch):
     _base_en_version(dossier / "cabinet.db", db.SCHEMA_VERSION + 1)
+
+
+def _migration_ratee(dossier, monkeypatch):
+    _base_en_version(dossier / "cabinet.db", 16)
+    monkeypatch.setattr(db, "_migrate", lambda conn: conn.execute("SELECT * FROM x"))
+
+
+def _base_disparue(dossier, monkeypatch):
+    (dossier / "backups").mkdir()
+    (dossier / "backups" / "cabinet-20260101-080000.db").write_bytes(b"x")
+    monkeypatch.setattr(server, "connect", db.connect)
+
+
+@pytest.mark.parametrize(
+    "panne, message, erreur",
+    [
+        (_base_trop_recente, "version plus récente", "SchemaTooNewError"),
+        (_migration_ratee, "n'ont pas été modifiées", "MigrationError"),
+        (_base_disparue, "sauvegarde la plus récente", "DatabaseMissingError"),
+    ],
+)
+def test_echec_de_demarrage_affiche_un_message(
+    dossier, monkeypatch, capsys, caplog, panne, message, erreur
+):
+    panne(dossier, monkeypatch)
     messages = []
     monkeypatch.setattr(server, "_watch_parent_and_exit", lambda: None)
     monkeypatch.setattr(server, "_setup_file_logging", lambda: None)
@@ -81,6 +106,6 @@ def test_echec_de_demarrage_affiche_un_message(dossier, monkeypatch, capsys, cap
         server.run()
 
     assert arret.value.code == 1
-    assert "version plus récente" in messages[0]
-    assert "SchemaTooNewError" in caplog.text
+    assert message in messages[0]
+    assert erreur in caplog.text
     assert server.HANDSHAKE_PREFIX not in capsys.readouterr().out

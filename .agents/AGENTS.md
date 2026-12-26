@@ -28,7 +28,7 @@
 
 ## Naming Conventions & Code Style
 
-- **Strict English for Code & Implementation**: All implemented code (source files, functions, variables, TypeScript properties, React components, FastAPI endpoints, database schemas/columns, unit tests, code comments) MUST be written strictly in English (e.g. `contact_firstname`, `appointment_status`, `invoice_amount`). Opportunistic refactoring of legacy French variable/column names should be performed when extending features, preserving existing DB data.
+- **Strict English for Code & Implementation**: All implemented code (source files, functions, variables, TypeScript properties, React components, FastAPI endpoints, database schemas/columns, unit tests, code comments) MUST be written strictly in English (e.g. `contact_firstname`, `appointment_status`, `invoice_amount`). Opportunistic refactoring of legacy French variable names should be performed when extending features. Never rename or drop an existing database table or column: it holds the client's data (see `CLAUDE.md`, "Data preservation across releases").
 - **French for Specifications & Communication**: All OpenSpec artifacts (`proposal.md`, `design.md`, `specs/*.md`, `tasks.md`, `walkthrough.md`), general markdown documentation, and discussions with the user MUST be conducted strictly in **French** (retaining standard OpenSpec normative keywords like SHALL, WHEN, THEN in English).
 
 ## Business Rules & Prosthetic Workflow Standards (Commandes Empreintes)

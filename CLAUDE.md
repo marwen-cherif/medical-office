@@ -301,15 +301,20 @@ assume an existing, populated production DB — never a fresh one.** Rules:
    contract, spread across several releases.
 2. **Schema change ⇒ bump `SCHEMA_VERSION` + add an idempotent step in `_migrate()`**
    (`crm/db.py`), guarded by existence checks (`_column_exists`) so it is safe to re-run on
-   any prior version. Wrap data-transform migrations in a transaction and guard them on a
-   `meta` sentinel so they run exactly once.
-3. **Back up BEFORE migrating.** `connect()` migrates the live DB, so the backup must run
-   first. Today `backup_db()` runs *after* `connect()` (`crm/app.py` ~L2844/L2847) — when
-   adding a migration, take a pre-migration snapshot first and keep a labeled copy (e.g.
-   `cabinet-pre-v<N>-…db`) exempt from the rolling `KEEP=10` prune.
-4. **Guard against downgrade.** `SCHEMA_VERSION` is written to `meta` but never read: read
-   `meta.schema_version` on startup and refuse/warn when it is **greater** than the app's
-   version (DB touched by a newer build — writing with the old schema can lose data).
+   any prior version. Guard data-transform migrations on a `meta` sentinel so they run
+   exactly once. Then freeze the new schema with `python -m crm.tests.test_migrations`
+   (from `apps/api`) and commit `crm/tests/bases/v<N>.sql`. `test_migrations.py` migrates
+   each of these bases and blocks the release if a value is lost. They hold filler text: if
+   the migration targets specific values, add rows that have them. Never remove any.
+3. **All or nothing.** `connect()` runs `_SCHEMA`, `_migrate()` and the version bump in one
+   transaction, and rolls back on any error or if a table loses rows. So never call
+   `commit()` or `executescript()` in `_migrate()`. Before that, it writes a copy to
+   `backups/pre-migration/` (never pruned) and refuses to migrate without it. Copy a live
+   DB only with `db.copy_database`, never with `shutil`.
+4. **Only the app creates or migrates the DB.** `connect()` refuses a DB newer than the app
+   (`SchemaTooNewError`) and refuses to create an empty one when backups exist
+   (`DatabaseMissingError`). The background worker (`crm/service.py`) skips its cycle until
+   the app has done the migration.
 5. **No destructive ops in the normal flow.** No `DROP`/`DELETE`/`TRUNCATE` in migrations or
    at startup. The only destructive path is the explicit, user-confirmed `crm.reset`.
 6. **Filename idempotency is data-affecting.** Changing the output filename convention or

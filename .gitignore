@@ -35,6 +35,8 @@ apps/api/logs/
 apps/api/crm/__pycache__/
 apps/api/crm/_build_info.py
 apps/api/config.ini
+apps/api/config.ini.tmp
+apps/api/config.pre-v*.ini
 
 # Templates (moved to apps/api)
 apps/api/templates/*.docx
