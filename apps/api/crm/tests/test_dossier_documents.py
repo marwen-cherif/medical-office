@@ -1,9 +1,11 @@
 """Dossier des documents choisi par l'utilisateur (ex. sur Google Drive)."""
 
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 
-from crm import db, generator, repo, reset, server, templates
+from crm import backup, db, generator, repo, reset, server, templates
 
 HEADERS = {"Authorization": "Bearer testtoken"}
 URL = "/api/settings/documents-dir"
@@ -163,8 +165,13 @@ def test_reglage_applique_avant_la_reparation_au_demarrage(
         generator, "relink_moved_files", lambda conn, root: roots.append(root)
     )
 
+    kept = db.app_dir() / "backups" / "cabinet-20260101-080000.db"
+    kept.parent.mkdir(exist_ok=True)
+    kept.write_bytes(b"x")
+
     server._init_db()
     assert roots == [drive / "output"]
+    assert (drive / "sauvegardes" / kept.name).exists()
 
     # Drive arrêté : l'application démarre et aucun lien n'est modifié.
     drive.rename(drive.with_name("arrêté"))
@@ -181,3 +188,51 @@ def test_remise_a_zero_epargne_le_dossier_choisi(test_db, drive):
     reset.perform_reset()
 
     assert note.exists()
+
+
+def _names(directory):
+    return sorted(p.name for p in directory.iterdir())
+
+
+def test_sauvegarde_copiee_dans_le_dossier_choisi(client, drive, test_db):
+    saved = backup.backup_db()
+
+    backup.copy_latest_to_documents_dir()  # aucun dossier choisi : rien à copier
+    assert not (db.app_dir() / "sauvegardes").exists()
+
+    assert client.put(URL, json={"path": str(drive)}).status_code == 200
+    copy = drive / "sauvegardes" / saved.name
+    assert copy.read_bytes() == saved.read_bytes()
+
+    # Les plus anciennes sont purgées, jamais les autres fichiers du dossier.
+    (drive / "sauvegardes" / "note.txt").write_text("à garder", encoding="utf-8")
+    for i in range(backup.KEEP_REMOTE):
+        old = drive / "sauvegardes" / f"cabinet-ancienne-{i:02}.db"
+        old.write_bytes(b"x")
+        os.utime(old, (i + 1, i + 1))
+    backup.copy_latest_to_documents_dir()
+    names = _names(drive / "sauvegardes")
+    assert len(names) == backup.KEEP_REMOTE + 1
+    assert {saved.name, "note.txt"} <= set(names)
+    assert "cabinet-ancienne-00.db" not in names
+
+
+def test_copie_de_sauvegarde_ratee_sans_bloquer(
+    client, drive, test_db, monkeypatch, caplog
+):
+    backup.backup_db()
+
+    def disk_full(src, dest):
+        dest.write_bytes(b"debut")
+        raise OSError("disque plein")
+
+    monkeypatch.setattr(backup.shutil, "copy2", disk_full)
+    assert client.put(URL, json={"path": str(drive)}).status_code == 200
+    assert _names(drive / "sauvegardes") == []
+    assert "disque plein" in caplog.text
+
+    # Drive arrêté : journalisé, dossier jamais recréé.
+    drive.rename(drive.with_name("arrêté"))
+    backup.copy_latest_to_documents_dir()
+    assert "inaccessible" in caplog.text
+    assert not drive.exists()

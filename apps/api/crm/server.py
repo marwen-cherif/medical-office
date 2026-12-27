@@ -1194,6 +1194,7 @@ def settings_set_documents_dir(body: DocumentsDirIn) -> DocumentsDirOut:
         repo.set_setting(conn, DOCUMENTS_DIR_KEY, path)
         set_documents_dir(path)
         _relink_moved_files(conn)
+        backup.copy_latest_to_documents_dir()
         return _documents_dir_out(path)
 
 
@@ -1763,6 +1764,7 @@ def _init_db() -> None:
     # Avant la réparation des liens : elle viserait sinon le dossier de l'application.
     set_documents_dir(repo.get_setting(conn, DOCUMENTS_DIR_KEY))
     _relink_moved_files(conn)
+    backup.copy_latest_to_documents_dir()
     # Filet de sécurité rappels : traite les rappels « planifie » échus dès
     # l'ouverture de l'app, même si la tâche planifiée Windows est absente,
     # désactivée ou n'a pas tourné (PC éteint, exe déplacé, etc.). Spécifié

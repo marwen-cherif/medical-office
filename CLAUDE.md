@@ -68,7 +68,8 @@ app dir — which is the exe's folder when frozen (`sys.frozen`), else the proje
 **Dossier des documents** (Paramétrage › Fonctionnalités, clé `meta` `documents_dir`) :
 `output/`, `templates/` et `exports/` peuvent vivre ailleurs, ex. sur Google Drive. Passer par
 `documents_dir()` (`crm/db.py`) pour ces trois dossiers, par `app_dir()` pour tout le reste
-(base, sauvegardes, `config.ini`). Dossier choisi mais absent ⇒ `DocumentsDirError` : ne jamais
+(base, sauvegardes, `config.ini`). La dernière sauvegarde y est aussi copiée, dans `sauvegardes/`
+(`backup.copy_latest_to_documents_dir`, best-effort). Dossier choisi mais absent ⇒ `DocumentsDirError` : ne jamais
 le recréer ni se replier sur le dossier de l'application.
 
 > Note: `config.ini` holds live Mailjet API keys and is **git-ignored** (never committed —
@@ -135,7 +136,8 @@ The CRM keeps its state in **`data/cabinet.db`** and reuses the `src/` engine
   via `repo.get_setting`/`set_setting` — pas de migration). En mode web, l'impression
   s'exécute côté serveur (machine où tourne l'app), pas dans le navigateur.
 - `crm/backup.py` — timestamped copy of `cabinet.db` into `backups/` on each startup,
-  keeping the latest `KEEP` (10).
+  keeping the latest `KEEP` (10), then copied to `sauvegardes/` in the chosen documents
+  folder, if any (latest `KEEP_REMOTE`, 30).
 - `crm/app.py` — the entire Flet UI (large single file). Palette + status-label maps live
   at the top.
 - `crm/reset.py` — wipes the DB tables and generated notes (`python -m crm.reset`).

@@ -113,7 +113,7 @@ Do not publish an installer built with `pnpm run build`: it is altered after the
 
 ### Restoring the database
 
-The app copies `data/cabinet.db` at every start (`backups/`, 10 most recent) and before each schema change (`backups/pre-migration/`, kept forever). All paths are in the app's folder, on the same disk: keep another copy elsewhere.
+The app copies `data/cabinet.db` at every start (`backups/`, 10 most recent) and before each schema change (`backups/pre-migration/`, kept forever). All paths are in the app's folder, on the same disk. If a documents folder is set (Paramétrage › Fonctionnalités, e.g. on Google Drive), each start also copies the latest backup to its `sauvegardes/` folder (30 most recent): use it if the PC is lost. Without that setting, keep another copy elsewhere.
 
 1. Close the app, then quit its icon next to the clock.
 2. In `data/`, move `cabinet.db` elsewhere, and `cabinet.db-journal` too if it exists: left next to another database, it would corrupt it.
@@ -149,4 +149,4 @@ These are the only secrets CI needs. Never add Mailjet, WhatsApp or AI keys: the
 - **Dynamic Variable Detection**: The backend parses Word documents in `apps/api/templates/` and extracts placeholder tags `<...>`. Patient fields (`<NOM>`, `<PRENOM>`, etc.) are filled automatically, while other variables (amounts, dates) are requested interactively before generation.
 - **Transactional Email Routing**: Send generated JPG/PDF documents as attachments using customizable Mailjet transaction IDs.
 - **Send Status Tracking**: Fetches real-time webhook statuses (`queued`, `sent`, `opened`, `bounce`, etc.) from the Mailjet API.
-- **RGPD Compliance**: All medical data is stored strictly locally. Auto-backups of the SQLite database are created on startup (retaining the 10 most recent copies in `apps/api/backups/`). See [Restoring the database](#restoring-the-database).
+- **RGPD Compliance**: All medical data is stored locally, except what the user chooses to put in a synced documents folder (documents and database backups). Auto-backups of the SQLite database are created on startup (retaining the 10 most recent copies in `apps/api/backups/`). See [Restoring the database](#restoring-the-database).

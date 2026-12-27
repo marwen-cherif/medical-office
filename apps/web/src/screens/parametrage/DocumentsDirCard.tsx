@@ -63,7 +63,7 @@ export function DocumentsDirCard() {
           )}
           <p id="documents-dir-help" className="text-sm text-muted">
             {
-              "Aucun fichier n'est déplacé : le dossier doit déjà contenir vos modèles et documents. Laissez vide pour utiliser le dossier de l'application. La base de données et ses sauvegardes restent sur ce PC."
+              "Aucun fichier n'est déplacé : le dossier doit déjà contenir vos modèles et documents. Laissez vide pour utiliser le dossier de l'application. La base de données reste sur ce PC ; à chaque ouverture, une copie de sauvegarde est ajoutée dans le sous-dossier sauvegardes du dossier choisi."
             }
           </p>
         </div>
