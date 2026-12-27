@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 import shutil
 import tempfile
@@ -11,8 +12,13 @@ from docx import Document
 from docx.oxml.ns import qn
 from docx.shared import Cm, Emu
 
+_log = logging.getLogger(__name__)
+
 # wdFormatPDF constant
 WD_FORMAT_PDF = 17
+# wdDialogFilePrintSetup constant
+WD_DIALOG_FILE_PRINT_SETUP = 97
+VIRTUAL_PRINTER = "Microsoft Print to PDF"
 
 # Balises *image* : remplacees par une image en ligne (et non par du texte). Une
 # balise image presente dans un modele mais non fournie est simplement videe (pas de
@@ -42,7 +48,23 @@ class WordSession:
         self._word = win32com.client.DispatchEx("Word.Application")
         self._word.Visible = False
         self._word.DisplayAlerts = 0
+        self._use_virtual_printer()
         return self
+
+    def _use_virtual_printer(self) -> None:
+        """Choisit l'imprimante virtuelle de Windows, pour cette instance de Word seule.
+
+        Word interroge son imprimante pour creer un PDF : eteinte ou hors reseau, elle
+        le bloque jusqu'a une minute. Best-effort : sans elle, la creation reste lente.
+        """
+        try:
+            setup = self._word.Dialogs(WD_DIALOG_FILE_PRINT_SETUP)
+            # En premier : sans lui, Word change l'imprimante par defaut de Windows.
+            setup.DoNotSetAsSysDefault = 1
+            setup.Printer = VIRTUAL_PRINTER
+            setup.Execute()
+        except Exception as exc:  # noqa: BLE001
+            _log.warning("Imprimante virtuelle indisponible pour Word : %s", exc)
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         try:

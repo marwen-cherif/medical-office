@@ -333,6 +333,9 @@ assume an existing, populated production DB — never a fresh one.** Rules:
   delicate: it redistributes replacement text back across Word runs to preserve
   formatting (bold, etc.) for tags spanning multiple runs. Verify rendered output, not
   just the string result.
+- Word queries its printer when exporting a PDF: an unreachable default printer blocks it for up
+  to a minute. `WordSession` therefore picks « Microsoft Print to PDF » for its own instance. Never
+  set `ActivePrinter`: it changes the Windows default printer.
 - `src/` is imported by `crm/` — changing its public functions/signatures affects the
   CRM. The engine is deliberately reused "without modifying it."
 - Switching `output_format` changes the filename extension, so existing notes stop being
